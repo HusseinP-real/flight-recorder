@@ -45,7 +45,6 @@
     <string name="duration_hm">%1$d小时%2$02d分</string>
     <string name="back">返回</string>
     <string name="share">分享</string>
-    <string name="share_text">%1$s %2$s → %3$s · %4$s · %5$s 起飞，%6$s 到达</string>
     <string name="detail_not_found">该航班已不存在。</string>
     <string name="distance_duration">%1$s · %2$s</string>
     <plurals name="departs_in_days">
@@ -258,4 +257,18 @@
     <string name="api_key_connected">已连接</string>
     <string name="api_key_missing">未设置</string>
     <string name="lookup_choose_or_continue">都不对？点继续自己填写。</string>
+    <string name="share_title">分享航班</string>
+    <string name="share_image">分享图片</string>
+    <string name="share_save">保存到相册</string>
+    <string name="share_saved">已保存到 Pictures/flyRecorder</string>
+    <string name="share_save_failed">图片保存失败</string>
+    <string name="share_privacy">会发送这张卡片的图片。订座记录编号、座位和备注不会出现在图片里。</string>
+    <string name="share_headline_upcoming">正在飞往 %1$s</string>
+    <string name="share_headline_landed">已抵达 %1$s</string>
+    <string name="share_headline_cancelled">飞往 %1$s 的航班已取消</string>
+    <string name="share_subtitle_landing">%1$s · %2$s 落地（%3$s）</string>
+    <string name="share_subtitle_landed">%1$s · %2$s 已落地（%3$s）</string>
+    <string name="share_departs">出发航站楼</string>
+    <string name="share_arrives">到达航站楼</string>
+    <string name="share_footer">%1$s 分享 · 均为当地时间</string>
 </resources>

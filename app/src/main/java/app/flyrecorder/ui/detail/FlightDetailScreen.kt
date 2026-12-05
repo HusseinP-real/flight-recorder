@@ -1,6 +1,5 @@
 package app.flyrecorder.ui.detail
 
-import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +57,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +87,7 @@ private val SoftBurstShape = PolygonShape(
 fun FlightDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onShare: (Long) -> Unit,
     viewModel: FlightDetailViewModel = viewModel(factory = FlightDetailViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -114,7 +113,7 @@ fun FlightDetailScreen(
             .verticalScroll(rememberScrollState())
             .statusBarsPadding(),
     ) {
-        TopBar(flight, onBack, onEdit = { flight?.let { onEdit(it.id) } }, onDelete = { confirmDelete = true })
+        TopBar(flight, onBack, onEdit = { flight?.let { onEdit(it.id) } }, onShare = { flight?.let { onShare(it.id) } }, onDelete = { confirmDelete = true })
         when {
             state.loading -> Unit
             flight == null -> Text(
@@ -131,9 +130,7 @@ fun FlightDetailScreen(
 }
 
 @Composable
-private fun TopBar(flight: FlightDetail?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val context = LocalContext.current
-    val shareText = flight?.let { shareText(it) }
+private fun TopBar(flight: FlightDetail?, onBack: () -> Unit, onEdit: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -146,25 +143,13 @@ private fun TopBar(flight: FlightDetail?, onBack: () -> Unit, onEdit: () -> Unit
                 Text(flight.dateLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (shareText != null) {
-            RoundButton(Icons.Rounded.Share, stringResource(R.string.share)) {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText)
-                context.startActivity(Intent.createChooser(send, null))
-            }
-        }
         if (flight != null) {
+            RoundButton(Icons.Rounded.Share, stringResource(R.string.share), onShare)
             RoundButton(Icons.Rounded.Edit, stringResource(R.string.edit), onEdit)
             RoundButton(Icons.Rounded.DeleteOutline, stringResource(R.string.delete), onDelete)
         }
     }
 }
-
-@Composable
-private fun shareText(f: FlightDetail): String = stringResource(
-    R.string.share_text,
-    f.flightCode, f.fromIata, f.toIata, f.dateLabel,
-    "${f.departureTime} ${f.departureZone}", "${f.arrivalTime} ${f.arrivalZone}",
-)
 
 @Composable
 private fun RoundButton(icon: ImageVector, description: String, onClick: () -> Unit) {

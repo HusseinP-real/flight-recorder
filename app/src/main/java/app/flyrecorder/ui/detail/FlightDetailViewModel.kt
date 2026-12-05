@@ -68,5 +68,13 @@ class FlightDetailViewModel(
                 FlightDetailViewModel(route.id, container.flights, container.clock, container.settings.prefs.map { it.clock to it.language }.distinctUntilChanged().map { (clock, lang) -> formats(lang.locale(), clock) })
             }
         }
+
+        /** For screens that show one flight under another route (Share). */
+        fun factory(id: Long) = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as FlyApplication).container
+                FlightDetailViewModel(id, container.flights, container.clock, container.settings.prefs.map { it.clock to it.language }.distinctUntilChanged().map { (clock, lang) -> formats(lang.locale(), clock) })
+            }
+        }
     }
 }

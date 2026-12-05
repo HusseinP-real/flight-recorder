@@ -47,7 +47,6 @@
     <string name="duration_hm">%1$dh %2$02dm</string>
     <string name="back">Back</string>
     <string name="share">Share</string>
-    <string name="share_text">%1$s %2$s → %3$s · %4$s · departs %5$s, arrives %6$s</string>
     <string name="detail_not_found">This flight no longer exists.</string>
     <string name="distance_duration">%1$s · %2$s</string>
     <plurals name="departs_in_days">
@@ -271,4 +270,18 @@
     <string name="api_key_connected">Connected</string>
     <string name="api_key_missing">Not set</string>
     <string name="lookup_choose_or_continue">Not the right one? Continue to enter it yourself.</string>
+    <string name="share_title">Share flight</string>
+    <string name="share_image">Share image</string>
+    <string name="share_save">Save to photos</string>
+    <string name="share_saved">Saved to Pictures/flyRecorder</string>
+    <string name="share_save_failed">Couldn\'t save the picture</string>
+    <string name="share_privacy">Sends a picture of this card. Your booking reference, seat and notes stay private.</string>
+    <string name="share_headline_upcoming">On my way to %1$s</string>
+    <string name="share_headline_landed">Landed in %1$s</string>
+    <string name="share_headline_cancelled">Flight to %1$s cancelled</string>
+    <string name="share_subtitle_landing">%1$s · landing %2$s %3$s</string>
+    <string name="share_subtitle_landed">%1$s · landed %2$s %3$s</string>
+    <string name="share_departs">Departs</string>
+    <string name="share_arrives">Arrives</string>
+    <string name="share_footer">Shared %1$s · times are local</string>
 </resources>

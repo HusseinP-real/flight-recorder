@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
@@ -113,7 +114,7 @@ fun UpcomingFlightCard(flight: FlightItem, onClick: (() -> Unit)?, modifier: Mod
 
 /** Dashed great-circle-ish arc between two dots with the plane at the apex. */
 @Composable
-private fun RouteArc(modifier: Modifier = Modifier) {
+internal fun RouteArc(modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary
     Box(modifier) {
         Canvas(Modifier.matchParentSize()) {
@@ -148,17 +149,23 @@ private fun RouteArc(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun InfoTile(label: String, value: String?, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
+internal fun InfoTile(
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
     Column(
         modifier
             .clip(Shapes.Tile)
-            .background(c.surfaceContainerHigh)
+            .background(container)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-        Text(value ?: "—", style = FlyTheme.numeric.medium, color = c.onSurface, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = labelColor, maxLines = 1)
+        Text(value ?: "—", style = FlyTheme.numeric.medium, color = valueColor, maxLines = 1)
     }
 }
 

@@ -239,3 +239,26 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         Text(text, style = MaterialTheme.typography.titleMedium, color = fg)
     }
 }
+
+/** Secondary full-width action (Figma Button Style=Tonal). */
+@Composable
+fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(if (enabled) c.tertiaryContainer else c.onSurface.copy(alpha = 0.12f))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val fg = if (enabled) c.onTertiaryContainer else c.onSurface.copy(alpha = 0.38f)
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+            Box(Modifier.size(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium, color = fg)
+    }
+}

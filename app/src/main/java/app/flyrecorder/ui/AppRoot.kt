@@ -54,6 +54,7 @@ import app.flyrecorder.ui.map.MapScreen
 import app.flyrecorder.ui.settings.SettingsScreen
 import app.flyrecorder.ui.stats.StatsScreen
 import kotlinx.serialization.Serializable
+import app.flyrecorder.ui.share.ShareFlightScreen
 
 @Serializable data object FlightsRoute
 @Serializable data object StatsRoute
@@ -63,6 +64,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ImportFlightyRoute
 @Serializable data class FlightDetailRoute(val id: Long)
 @Serializable data class EditFlightRoute(val id: Long)
+@Serializable data class ShareFlightRoute(val id: Long)
 
 private val tabRoutes = listOf(FlightsRoute, StatsRoute, MapRoute)
 
@@ -87,7 +89,14 @@ fun AppRoot() {
                 )
             }
             composable<FlightDetailRoute> {
-                FlightDetailScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(EditFlightRoute(id)) })
+                FlightDetailScreen(
+                    onBack = { nav.popBackStack() },
+                    onEdit = { id -> nav.navigate(EditFlightRoute(id)) },
+                    onShare = { id -> nav.navigate(ShareFlightRoute(id)) },
+                )
+            }
+            composable<ShareFlightRoute> { entry ->
+                ShareFlightScreen(entry.toRoute<ShareFlightRoute>().id, onBack = { nav.popBackStack() })
             }
             composable<EditFlightRoute> { entry ->
                 val id = entry.toRoute<EditFlightRoute>().id
