@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +27,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import coil3.compose.AsyncImage
 
@@ -43,16 +42,11 @@ class PolygonShape(polygon: RoundedPolygon) : Shape {
     }
 }
 
-/** M3 Expressive "Cookie 9-sided" shape, used for airline marks. */
-val Cookie9Shape = PolygonShape(
-    RoundedPolygon.star(numVerticesPerRadius = 9, innerRadius = 0.8f, rounding = CornerRounding(0.5f)),
-)
-
 /** Public airline logo CDN (Aviasales): square icon versions of airline logos, 404 if unknown. */
 private fun airlineLogoUrl(code: String, px: Int) = "https://pics.avs.io/al_square/$px/$px/${code.uppercase()}.png"
 
 /**
- * Airline mark on a cookie shape: the airline's logo when it can be loaded (cached on disk by Coil),
+ * Airline mark in a plain circle: the airline's logo when it can be loaded (cached on disk by Coil),
  * otherwise the IATA code. Pass [showLogo] = false for non-airline marks such as counts.
  */
 @Composable
@@ -70,7 +64,8 @@ fun AirlineMark(
     Box(
         modifier = modifier
             .size(size)
-            .background(if (loaded) Color.White else container, Cookie9Shape),
+            .clip(CircleShape)
+            .background(if (loaded) Color.White else container),
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) Text(code, style = MaterialTheme.typography.labelLarge, color = content)
@@ -81,7 +76,7 @@ fun AirlineMark(
                 onSuccess = { loaded = true },
                 onError = { failed = true },
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(Cookie9Shape),
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }

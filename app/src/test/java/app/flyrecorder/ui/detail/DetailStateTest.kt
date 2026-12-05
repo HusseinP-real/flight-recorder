@@ -32,6 +32,13 @@ class DetailStateTest {
         assertEquals(SeatPosition.Window, qf401.seatPosition)
     }
 
+    @Test fun cancelledFlightIsNotShownAsFlown() {
+        val past = flights.first { it.departureScheduled < now }
+        val cancelled = past.copy(status = app.flyrecorder.model.FlightStatus.Cancelled)
+        val t = buildDetailState(cancelled, flights, now, sydney, formats).flight!!.timing
+        assertTrue(t is Timing.Cancelled)
+    }
+
     @Test fun flownBeforeCountsSameRegistration() {
         val fb = detail("QF401").flownBefore!!
         assertEquals(3, fb.times)

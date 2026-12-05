@@ -205,6 +205,7 @@ private fun timingText(t: Timing): String = when (t) {
     }
     Timing.InAir -> stringResource(R.string.in_the_air)
     is Timing.Flown -> stringResource(R.string.flown_on, t.date)
+    is Timing.Cancelled -> stringResource(R.string.was_scheduled_for, t.date)
 }
 
 /** Route hero: primaryContainer card, soft-burst decoration, dotted arc with the plane at the apex. */

@@ -82,8 +82,29 @@ class FlightDraftTest {
     @Test fun parsesTimeDigits() {
         assertEquals(LocalTime.of(18, 35), parseTimeDigits("1835"))
         assertEquals(LocalTime.of(8, 5), parseTimeDigits("805"))
+        assertEquals(LocalTime.of(6, 30), parseTimeDigits("630"))
+        assertEquals(LocalTime.of(6, 30), parseTimeDigits("0630"))
+        assertNull(parseTimeDigits("675"))
         assertNull(parseTimeDigits("2460"))
         assertNull(parseTimeDigits("18"))
         assertEquals("0605", LocalTime.of(6, 5).toDigits())
+    }
+
+    @Test fun suggestsPastRoutesByFlightCodePrefix() {
+        val history = app.flyrecorder.data.SampleFlights.create(now)
+        val qf = routeSuggestions("qf", history, { Airports[it] })
+        assertTrue(qf.isNotEmpty())
+        assertTrue(qf.all { it.code.airline == "QF" })
+        assertEquals(qf.size, qf.distinctBy { Triple(it.code, it.from.iata, it.to.iata) }.size)
+
+        val qf401 = routeSuggestions("QF 401", history, { Airports[it] }).first()
+        assertEquals("SYD", qf401.from.iata)
+        assertEquals("MEL", qf401.to.iata)
+        assertEquals(LocalTime.of(6, 0), qf401.departure)
+        assertEquals(LocalTime.of(7, 35), qf401.arrival)
+
+        val filled = FlightDraft(date = LocalDate.parse("2026-12-14")).apply(qf401)
+        assertTrue(filled.routeComplete())
+        assertTrue(routeSuggestions("ZZ9", history, { Airports[it] }).isEmpty())
     }
 }

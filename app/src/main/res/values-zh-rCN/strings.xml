@@ -141,4 +141,9 @@
     <plurals name="import_done">
         <item quantity="other">已导入 %1$d 个航班</item>
     </plurals>
+    <string name="continue_with">继续添加 %1$s</string>
+    <string name="suggest_past">你飞过的航班</string>
+    <string name="suggest_recent">最近的航班</string>
+    <string name="lookup_unavailable_continue">航班查询暂未接入。点继续填写航线和时间。</string>
+    <string name="was_scheduled_for">原定 %s</string>
 </resources>

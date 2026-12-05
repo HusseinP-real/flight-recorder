@@ -20,6 +20,8 @@ sealed interface Timing {
     data class Departs(val days: Long) : Timing
     data object InAir : Timing
     data class Flown(val date: String) : Timing
+    /** Cancelled flights never "fly": show the date they were scheduled for instead. */
+    data class Cancelled(val date: String) : Timing
 }
 
 data class FlownBefore(val times: Int, val lastDate: String, val lastFrom: String, val lastTo: String)
@@ -112,6 +114,7 @@ fun buildDetailState(
     val arrAt = flight.arrivalActual ?: flight.arrivalScheduled
 
     val timing = when {
+        flight.status == FlightStatus.Cancelled -> Timing.Cancelled(f.date.format(dep))
         now < depAt -> Timing.Departs(
             ChronoUnit.DAYS.between(now.atZone(userZone).toLocalDate(), depAt.atZone(userZone).toLocalDate()),
         )
@@ -120,7 +123,9 @@ fun buildDetailState(
     }
 
     val flownBefore = flight.registration?.let { rego ->
-        val same = all.filter { it.registration.equals(rego, ignoreCase = true) && it.id != flight.id }
+        val same = all.filter {
+            it.registration.equals(rego, ignoreCase = true) && it.id != flight.id && it.status != FlightStatus.Cancelled
+        }
         val last = same.filter { it.departureScheduled < flight.departureScheduled }.maxByOrNull { it.departureScheduled }
             ?: same.maxByOrNull { it.departureScheduled }
         last?.let {

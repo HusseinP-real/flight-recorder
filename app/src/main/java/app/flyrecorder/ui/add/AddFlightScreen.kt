@@ -89,6 +89,8 @@ import app.flyrecorder.ui.components.ChoiceChip
 import app.flyrecorder.ui.components.FieldTile
 import app.flyrecorder.ui.components.FlyTextField
 import app.flyrecorder.ui.components.PrimaryButton
+import app.flyrecorder.ui.components.AirlineMark
+import app.flyrecorder.ui.theme.Shapes
 import app.flyrecorder.ui.components.TimeDigitsTransformation
 import app.flyrecorder.ui.detail.SeatPosition
 import app.flyrecorder.ui.detail.seatPosition
@@ -143,7 +145,18 @@ fun AddFlightScreen(
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         }
         when (state.step) {
-            AddStep.Search -> SearchStep(state.draft, viewModel::edit, viewModel.today(), onManual = { viewModel.goTo(AddStep.Manual) })
+            AddStep.Search -> {
+                val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+                SearchStep(
+                    draft = state.draft,
+                    edit = viewModel::edit,
+                    today = viewModel.today(),
+                    suggestions = suggestions,
+                    onSuggestion = viewModel::useSuggestion,
+                    onContinue = viewModel::continueFromSearch,
+                    onManual = { viewModel.goTo(AddStep.Manual) },
+                )
+            }
             AddStep.Manual -> ManualStep(state, viewModel::edit, viewModel::continueFromManual)
             AddStep.Details -> DetailsStep(state, viewModel::edit, viewModel::save)
         }
@@ -173,16 +186,30 @@ private fun ColumnScope.SearchStep(
     draft: FlightDraft,
     edit: ((FlightDraft) -> FlightDraft) -> Unit,
     today: LocalDate,
+    suggestions: List<RouteSuggestion>,
+    onSuggestion: (RouteSuggestion) -> Unit,
+    onContinue: () -> Unit,
     onManual: () -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (draft.flightNumber.isEmpty()) focusRequester.requestFocus() }
-    StepBody {
+    val code = parseFlightCode(draft.flightNumber)
+    val c = MaterialTheme.colorScheme
+    StepBody(
+        bottom = {
+            PrimaryButton(
+                text = code?.let { stringResource(R.string.continue_with, it.airline + it.number) } ?: stringResource(R.string.continue_),
+                onClick = onContinue,
+                enabled = code != null,
+                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+            )
+        },
+    ) {
         Text(
             stringResource(R.string.add_flight_prompt),
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = c.onSurface,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
         )
         FlyTextField(
@@ -193,12 +220,21 @@ private fun ColumnScope.SearchStep(
             placeholder = "QF401",
             allCaps = true,
             modifier = Modifier.focusRequester(focusRequester),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { onContinue() }),
         )
+        if (code != null) {
+            Text(
+                Airlines.name(code.airline),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp),
+            )
+        }
         Text(
             stringResource(R.string.field_date),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = c.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp),
         )
         val date = draft.date ?: today
@@ -212,37 +248,82 @@ private fun ColumnScope.SearchStep(
                 onClick = { picking = true },
                 modifier = Modifier.size(44.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerColor = c.surfaceContainerHigh,
+                    contentColor = c.onSurfaceVariant,
                 ),
             ) { Icon(Icons.Rounded.CalendarMonth, contentDescription = stringResource(R.string.pick_date)) }
         }
-        Spacer(Modifier.height(24.dp))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (suggestions.isNotEmpty()) {
             Text(
-                stringResource(R.string.lookup_unavailable),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                stringResource(if (draft.flightNumber.isBlank()) R.string.suggest_recent else R.string.suggest_past),
+                style = MaterialTheme.typography.labelLarge,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 16.dp),
             )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                suggestions.forEachIndexed { i, s ->
+                    SuggestionRow(s, Shapes.segmented(i, suggestions.size)) { onSuggestion(s) }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(if (code != null && suggestions.isEmpty()) R.string.lookup_unavailable_continue else R.string.lookup_unavailable),
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (code == null) {
             Row(
                 Modifier
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .align(Alignment.CenterHorizontally)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(c.tertiaryContainer)
                     .clickable(role = Role.Button, onClick = onManual)
-                    .padding(horizontal = 28.dp),
+                    .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                Text(stringResource(R.string.enter_manually), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Icon(Icons.Rounded.EditNote, contentDescription = null, tint = c.onTertiaryContainer)
+                Text(stringResource(R.string.enter_manually), style = MaterialTheme.typography.titleSmall, color = c.onTertiaryContainer)
             }
         }
     }
     if (picking) {
         DateDialog(draft.date ?: today, onDismiss = { picking = false }) { d -> edit { it.copy(date = d) }; picking = false }
+    }
+}
+
+@Composable
+private fun SuggestionRow(s: RouteSuggestion, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surfaceContainer)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        AirlineMark(s.code.airline, size = 36.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${s.code.airline}${s.code.number} · ${s.from.iata} → ${s.to.iata}",
+                style = MaterialTheme.typography.titleSmall,
+                color = c.onSurface,
+            )
+            Text(
+                "${s.departure.format(time)} – ${s.arrival.format(time)} · ${mediumDate(s.lastFlown)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -577,12 +658,12 @@ private fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (Local
 @Composable
 private fun TimeField(label: String, value: LocalTime?, isError: Boolean, modifier: Modifier, onChange: (LocalTime?) -> Unit) {
     var digits by rememberSaveable { mutableStateOf(value?.toDigits().orEmpty()) }
-    val invalid = digits.length == 4 && parseTimeDigits(digits) == null
+    val invalid = digits.length >= 3 && parseTimeDigits(digits) == null
     FlyTextField(
         value = digits,
         onValueChange = { v ->
             digits = v.filter(Char::isDigit).take(4)
-            onChange(parseTimeDigits(digits).takeIf { digits.length == 4 })
+            onChange(parseTimeDigits(digits))
         },
         label = label,
         placeholder = "--:--",

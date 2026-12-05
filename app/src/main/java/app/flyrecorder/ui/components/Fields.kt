@@ -49,15 +49,20 @@ import app.flyrecorder.ui.theme.FlyMotion
 private val FieldShape = RoundedCornerShape(16.dp)
 
 /** Shows typed digits "1835" as "18:35". */
+/**
+ * Shows typed time digits as a clock: "630" → "6:30", "0630" → "06:30". The colon always sits
+ * before the last two digits, so the minutes read correctly whether or not a leading zero is typed.
+ */
 object TimeDigitsTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
-        val shown = if (raw.length > 2) raw.substring(0, 2) + ":" + raw.substring(2) else raw
+        if (raw.length < 3) return TransformedText(text, OffsetMapping.Identity)
+        val colonAt = raw.length - 2
         return TransformedText(
-            AnnotatedString(shown),
+            AnnotatedString(raw.substring(0, colonAt) + ":" + raw.substring(colonAt)),
             object : OffsetMapping {
-                override fun originalToTransformed(offset: Int) = if (offset <= 2 || raw.length <= 2) offset else offset + 1
-                override fun transformedToOriginal(offset: Int) = if (offset <= 2 || raw.length <= 2) offset else (offset - 1).coerceAtMost(raw.length)
+                override fun originalToTransformed(offset: Int) = if (offset <= colonAt) offset else offset + 1
+                override fun transformedToOriginal(offset: Int) = if (offset <= colonAt) offset else (offset - 1).coerceAtMost(raw.length)
             },
         )
     }

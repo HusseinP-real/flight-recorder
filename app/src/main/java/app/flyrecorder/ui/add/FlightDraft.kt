@@ -113,3 +113,53 @@ fun parseTimeDigits(digits: String): LocalTime? {
 }
 
 fun LocalTime.toDigits(): String = "%02d%02d".format(hour, minute)
+
+/** A route the user has flown before under a flight code, offered while typing a flight number. */
+data class RouteSuggestion(
+    val code: FlightCode,
+    val from: Airport,
+    val to: Airport,
+    val departure: LocalTime,
+    val arrival: LocalTime,
+    val lastFlown: LocalDate,
+)
+
+/**
+ * Past flights whose code starts with what's typed ("QF" → QF401, QF1…), newest first, one per
+ * code + route. Times are the local scheduled times at each airport. Empty input lists recent flights.
+ */
+fun routeSuggestions(
+    input: String,
+    history: List<FlightEntity>,
+    airports: (String) -> Airport?,
+    limit: Int = 5,
+): List<RouteSuggestion> {
+    val q = input.uppercase().filter { it.isLetterOrDigit() }
+    return history
+        .sortedByDescending { it.departureScheduled }
+        .filter { it.status != FlightStatus.Cancelled && it.flightCode.startsWith(q) }
+        .distinctBy { Triple(it.flightCode, it.fromIata, it.toIata) }
+        .mapNotNull { f ->
+            val from = airports(f.fromIata) ?: return@mapNotNull null
+            val to = airports(f.toIata) ?: return@mapNotNull null
+            val dep = f.departureScheduled.atZone(from.zone)
+            RouteSuggestion(
+                code = FlightCode(f.airlineIata, f.flightNumber),
+                from = from,
+                to = to,
+                departure = dep.toLocalTime(),
+                arrival = f.arrivalScheduled.atZone(to.zone).toLocalTime(),
+                lastFlown = dep.toLocalDate(),
+            )
+        }
+        .take(if (q.isEmpty()) 3 else limit)
+}
+
+/** Fills route and times from a suggestion, keeping the chosen date. */
+fun FlightDraft.apply(s: RouteSuggestion): FlightDraft = copy(
+    flightNumber = s.code.airline + s.code.number,
+    from = s.from,
+    to = s.to,
+    departure = s.departure,
+    arrival = s.arrival,
+)

@@ -147,4 +147,9 @@
         <item quantity="one">Imported %1$d flight</item>
         <item quantity="other">Imported %1$d flights</item>
     </plurals>
+    <string name="continue_with">Continue with %1$s</string>
+    <string name="suggest_past">From your past flights</string>
+    <string name="suggest_recent">Recent flights</string>
+    <string name="lookup_unavailable_continue">Flight lookup isn\'t connected yet. Continue to add the route and times.</string>
+    <string name="was_scheduled_for">Was scheduled for %s</string>
 </resources>
