@@ -216,4 +216,35 @@
     <string name="settings_version">Version</string>
     <string name="settings_data_sources">Data sources</string>
     <string name="data_sources_value">OurAirports · Natural Earth</string>
+    <string name="export_backup">Export backup</string>
+    <string name="export_backup_value">JSON</string>
+    <string name="export_csv">Export spreadsheet</string>
+    <string name="export_csv_value">CSV</string>
+    <string name="restore_backup">Restore from backup</string>
+    <plurals name="backup_exported">
+        <item quantity="one">Exported %d flight</item>
+        <item quantity="other">Exported %d flights</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Restored %d flight</item>
+        <item quantity="other">Restored %d flights</item>
+    </plurals>
+    <string name="backup_nothing_new">Every flight in this backup is already in your logbook</string>
+    <string name="backup_not_a_backup">That file isn’t a flyRecorder backup</string>
+    <string name="backup_too_new">This backup is from a newer version of flyRecorder. Update the app to restore it.</string>
+    <string name="backup_failed">Couldn’t read or write that file</string>
+    <string name="restore_title">Restore flights?</string>
+    <plurals name="restore_body">
+        <item quantity="one">%d flight will be added to your logbook.</item>
+        <item quantity="other">%d flights will be added to your logbook.</item>
+    </plurals>
+    <plurals name="restore_duplicates">
+        <item quantity="one">%d is already there and will be skipped.</item>
+        <item quantity="other">%d are already there and will be skipped.</item>
+    </plurals>
+    <plurals name="restore_skipped">
+        <item quantity="one">%d entry couldn’t be read.</item>
+        <item quantity="other">%d entries couldn’t be read.</item>
+    </plurals>
+    <string name="restore_confirm">Restore</string>
 </resources>

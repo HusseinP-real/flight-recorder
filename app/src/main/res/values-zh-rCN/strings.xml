@@ -209,4 +209,30 @@
     <string name="settings_version">版本</string>
     <string name="settings_data_sources">数据来源</string>
     <string name="data_sources_value">OurAirports · Natural Earth</string>
+    <string name="export_backup">导出备份</string>
+    <string name="export_backup_value">JSON</string>
+    <string name="export_csv">导出表格</string>
+    <string name="export_csv_value">CSV</string>
+    <string name="restore_backup">从备份恢复</string>
+    <plurals name="backup_exported">
+        <item quantity="other">已导出 %d 个航班</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="other">已恢复 %d 个航班</item>
+    </plurals>
+    <string name="backup_nothing_new">此备份中的航班都已在你的记录中</string>
+    <string name="backup_not_a_backup">这不是 flyRecorder 备份文件</string>
+    <string name="backup_too_new">此备份来自更新版本的 flyRecorder，请先更新应用再恢复。</string>
+    <string name="backup_failed">无法读取或写入该文件</string>
+    <string name="restore_title">恢复航班？</string>
+    <plurals name="restore_body">
+        <item quantity="other">将向你的记录添加 %d 个航班。</item>
+    </plurals>
+    <plurals name="restore_duplicates">
+        <item quantity="other">%d 个已存在，将被跳过。</item>
+    </plurals>
+    <plurals name="restore_skipped">
+        <item quantity="other">%d 条记录无法读取。</item>
+    </plurals>
+    <string name="restore_confirm">恢复</string>
 </resources>

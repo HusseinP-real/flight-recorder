@@ -26,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileDownload
@@ -35,7 +38,16 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Wallpaper
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +86,34 @@ fun SettingsScreen(
 ) {
     val prefs = LocalPrefs.current
     val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(viewModel::exportJson)
+    }
+    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri?.let(viewModel::exportCsv)
+    }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::readBackup)
+    }
+    val message by viewModel.message.collectAsState()
+    LaunchedEffect(message) {
+        val m = message ?: return@LaunchedEffect
+        val r = context.resources
+        val text = when (m) {
+            is BackupMessage.Exported -> r.getQuantityString(R.plurals.backup_exported, m.count, m.count)
+            is BackupMessage.Restored -> r.getQuantityString(R.plurals.backup_restored, m.count, m.count)
+            BackupMessage.NothingNew -> r.getString(R.string.backup_nothing_new)
+            BackupMessage.NotABackup -> r.getString(R.string.backup_not_a_backup)
+            BackupMessage.TooNew -> r.getString(R.string.backup_too_new)
+            BackupMessage.Failed -> r.getString(R.string.backup_failed)
+        }
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        viewModel.messageShown()
+    }
+    val pending by viewModel.pending.collectAsState()
+    pending?.let { p -> RestoreDialog(p, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore) }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -152,8 +192,36 @@ fun SettingsScreen(
                 icon = Icons.Rounded.FileDownload,
                 label = stringResource(R.string.import_flighty),
                 value = null,
-                shape = Shapes.segmented(0, 1),
-                modifier = Modifier.clip(Shapes.segmented(0, 1)).clickable(onClick = onImportFlighty),
+                shape = Shapes.segmented(0, 4),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(0, 4)).clickable(onClick = onImportFlighty),
+                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            )
+            ListRow(
+                icon = Icons.Rounded.Backup,
+                label = stringResource(R.string.export_backup),
+                value = stringResource(R.string.export_backup_value),
+                shape = Shapes.segmented(1, 4),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 4)).clickable {
+                    exportJson.launch(viewModel.backupFileName())
+                },
+            )
+            ListRow(
+                icon = Icons.Rounded.TableChart,
+                label = stringResource(R.string.export_csv),
+                value = stringResource(R.string.export_csv_value),
+                shape = Shapes.segmented(2, 4),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(2, 4)).clickable {
+                    exportCsv.launch(viewModel.csvFileName())
+                },
+            )
+            ListRow(
+                icon = Icons.Rounded.Restore,
+                label = stringResource(R.string.restore_backup),
+                value = null,
+                shape = Shapes.segmented(3, 4),
+                modifier = Modifier.clip(Shapes.segmented(3, 4)).clickable {
+                    restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                },
                 trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             )
 
@@ -173,6 +241,23 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun RestoreDialog(p: PendingRestore, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val body = buildList {
+        add(pluralStringResource(R.plurals.restore_body, p.fresh.size, p.fresh.size))
+        if (p.duplicates > 0) add(pluralStringResource(R.plurals.restore_duplicates, p.duplicates, p.duplicates))
+        if (p.skipped > 0) add(pluralStringResource(R.plurals.restore_skipped, p.skipped, p.skipped))
+    }.joinToString(" ")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Restore, contentDescription = null) },
+        title = { Text(stringResource(R.string.restore_title)) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.restore_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
