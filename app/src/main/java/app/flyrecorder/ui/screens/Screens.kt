@@ -4,12 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -31,9 +27,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.flyrecorder.R
-import app.flyrecorder.ui.components.FlightStatus
-import app.flyrecorder.ui.components.StatusBadge
-import app.flyrecorder.ui.theme.FlyTheme
 import app.flyrecorder.ui.theme.Shapes
 
 /** Shared page layout: status-bar inset, optional leading action, large title, scrolling body. */
@@ -93,31 +86,6 @@ private fun PlaceholderCard(text: String) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-fun FlightsScreen(onOpenSettings: () -> Unit) {
-    Page(
-        title = stringResource(R.string.nav_flights),
-        subtitle = stringResource(R.string.flights_empty_subtitle),
-        trailing = Icons.Rounded.Settings to onOpenSettings,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(Shapes.Card)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("SYD → MEL", style = FlyTheme.numeric.large, color = MaterialTheme.colorScheme.onSurface)
-            Text(stringResource(R.string.flights_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlightStatus.entries.forEach { StatusBadge(it) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }
 

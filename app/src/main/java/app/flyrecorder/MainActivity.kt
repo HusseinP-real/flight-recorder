@@ -11,6 +11,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The bottom dissolve handles legibility; no system scrim behind 3-button navigation.
+        window.isNavigationBarContrastEnforced = false
         setContent {
             FlyRecorderTheme {
                 AppRoot()

@@ -1,0 +1,33 @@
+package app.flyrecorder
+
+import android.app.Application
+import app.flyrecorder.data.FlightRepository
+import app.flyrecorder.data.FlyDatabase
+import app.flyrecorder.data.SampleFlights
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.time.Clock
+
+/** Manual dependency container; small enough that a DI framework isn't worth it yet. */
+class AppContainer(app: Application) {
+    val clock: Clock = Clock.systemDefaultZone()
+    val database: FlyDatabase = FlyDatabase.create(app)
+    val flights = FlightRepository(database.flightDao())
+}
+
+class FlyApplication : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        if (BuildConfig.DEBUG) {
+            appScope.launch { container.flights.seedIfEmpty { SampleFlights.create(container.clock.instant()) } }
+        }
+    }
+}

@@ -10,7 +10,7 @@
     <string name="settings">Settings</string>
 
     <string name="flights_empty_subtitle">No flights yet</string>
-    <string name="flights_empty_body">Add your first flight with the + button. Status colours below follow the current theme.</string>
+    <string name="flights_empty_body">Add your first flight with the + button.</string>
     <string name="stats_subtitle">Your flying, all in one place</string>
     <string name="coming_soon">Coming soon</string>
 
@@ -21,4 +21,27 @@
     <string name="status_en_route">En route</string>
     <string name="status_landed">Landed</string>
     <string name="status_cancelled">Cancelled</string>
+    <string name="filter_all">All</string>
+    <string name="filter_upcoming">Upcoming</string>
+    <string name="filter_international">International</string>
+    <string name="filter_domestic">Domestic</string>
+    <string name="section_upcoming">Upcoming</string>
+    <string name="section_history_year">%1$d · History</string>
+    <string name="history_meta">%1$s · %2$s km</string>
+    <plurals name="flight_count">
+        <item quantity="one">%d flight</item>
+        <item quantity="other">%d flights</item>
+    </plurals>
+    <plurals name="next_trip_in_days">
+        <item quantity="one">Next trip in %d day</item>
+        <item quantity="other">Next trip in %d days</item>
+    </plurals>
+    <string name="next_trip_today">Next trip today</string>
+    <string name="next_trip_tomorrow">Next trip tomorrow</string>
+    <string name="next_trip_none">No upcoming trips</string>
+    <string name="tile_terminal">Terminal</string>
+    <string name="tile_gate">Gate</string>
+    <string name="tile_seat">Seat</string>
+    <string name="unit_km">km</string>
+    <string name="duration_hm">%1$dh %2$02dm</string>
 </resources>

@@ -1,0 +1,54 @@
+package app.flyrecorder.ui.home
+
+import android.text.format.DateFormat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.flyrecorder.FlyApplication
+import app.flyrecorder.data.FlightRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import java.time.Clock
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+class HomeViewModel(
+    repository: FlightRepository,
+    private val clock: Clock,
+    private val formats: HomeFormats,
+) : ViewModel() {
+    private val selected = MutableStateFlow<HomeFilter>(HomeFilter.All)
+
+    val state: StateFlow<HomeUiState> = combine(repository.flights, selected) { flights, filter ->
+        buildHomeState(flights, filter, clock.instant(), clock.zone, formats)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    fun select(filter: HomeFilter) {
+        selected.value = filter
+    }
+
+    companion object {
+        fun formats(locale: Locale = Locale.getDefault()): HomeFormats {
+            fun skeleton(s: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, s), locale)
+            return HomeFormats(
+                date = skeleton("EEEdMMM"),
+                day = DateTimeFormatter.ofPattern("dd", locale),
+                month = DateTimeFormatter.ofPattern("LLL", locale),
+                time = skeleton("HHmm"),
+                weekdayTime = skeleton("EEEHHmm"),
+            )
+        }
+
+        val Factory = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as FlyApplication).container
+                HomeViewModel(container.flights, container.clock, formats())
+            }
+        }
+    }
+}

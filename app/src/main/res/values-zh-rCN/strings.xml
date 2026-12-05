@@ -10,7 +10,7 @@
     <string name="settings">设置</string>
 
     <string name="flights_empty_subtitle">还没有航班</string>
-    <string name="flights_empty_body">点击 + 添加第一段航班。下面的状态颜色会跟随当前主题。</string>
+    <string name="flights_empty_body">点击 + 添加第一段航班。</string>
     <string name="stats_subtitle">你的飞行，一目了然</string>
     <string name="coming_soon">即将推出</string>
 
@@ -21,4 +21,25 @@
     <string name="status_en_route">飞行中</string>
     <string name="status_landed">已落地</string>
     <string name="status_cancelled">已取消</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_upcoming">即将出发</string>
+    <string name="filter_international">国际</string>
+    <string name="filter_domestic">国内</string>
+    <string name="section_upcoming">即将出发</string>
+    <string name="section_history_year">%1$d · 历史</string>
+    <string name="history_meta">%1$s · %2$s 公里</string>
+    <plurals name="flight_count">
+        <item quantity="other">%d 个航班</item>
+    </plurals>
+    <plurals name="next_trip_in_days">
+        <item quantity="other">%d 天后出发</item>
+    </plurals>
+    <string name="next_trip_today">今天出发</string>
+    <string name="next_trip_tomorrow">明天出发</string>
+    <string name="next_trip_none">暂无行程</string>
+    <string name="tile_terminal">航站楼</string>
+    <string name="tile_gate">登机口</string>
+    <string name="tile_seat">座位</string>
+    <string name="unit_km">公里</string>
+    <string name="duration_hm">%1$d小时%2$02d分</string>
 </resources>

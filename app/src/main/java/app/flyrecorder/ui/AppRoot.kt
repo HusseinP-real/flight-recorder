@@ -37,8 +37,8 @@ import app.flyrecorder.R
 import app.flyrecorder.ui.components.BottomDissolve
 import app.flyrecorder.ui.components.FloatingNavBar
 import app.flyrecorder.ui.components.NavItem
+import app.flyrecorder.ui.home.HomeScreen
 import app.flyrecorder.ui.screens.AddFlightScreen
-import app.flyrecorder.ui.screens.FlightsScreen
 import app.flyrecorder.ui.screens.MapScreen
 import app.flyrecorder.ui.screens.SettingsScreen
 import app.flyrecorder.ui.screens.StatsScreen
@@ -66,7 +66,7 @@ fun AppRoot() {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         NavHost(nav, startDestination = FlightsRoute, modifier = Modifier.fillMaxSize()) {
-            composable<FlightsRoute> { FlightsScreen(onOpenSettings = { nav.navigate(SettingsRoute) }) }
+            composable<FlightsRoute> { HomeScreen(onOpenSettings = { nav.navigate(SettingsRoute) }) }
             composable<StatsRoute> { StatsScreen() }
             composable<MapRoute> { MapScreen() }
             composable<AddFlightRoute> { AddFlightScreen(onClose = { nav.popBackStack() }) }

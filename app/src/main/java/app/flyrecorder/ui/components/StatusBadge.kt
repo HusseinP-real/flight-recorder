@@ -27,17 +27,31 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.flyrecorder.R
+import app.flyrecorder.model.FlightStatus
 import app.flyrecorder.ui.theme.FlyTheme
 
-enum class FlightStatus(@StringRes val label: Int, val icon: ImageVector) {
-    Scheduled(R.string.status_scheduled, Icons.Rounded.Event),
-    OnTime(R.string.status_on_time, Icons.Rounded.CheckCircle),
-    Delayed(R.string.status_delayed, Icons.Rounded.Schedule),
-    Boarding(R.string.status_boarding, Icons.Rounded.MeetingRoom),
-    EnRoute(R.string.status_en_route, Icons.Rounded.Flight),
-    Landed(R.string.status_landed, Icons.Rounded.FlightLand),
-    Cancelled(R.string.status_cancelled, Icons.Rounded.Cancel),
-}
+@get:StringRes
+val FlightStatus.label: Int
+    get() = when (this) {
+        FlightStatus.Scheduled -> R.string.status_scheduled
+        FlightStatus.OnTime -> R.string.status_on_time
+        FlightStatus.Delayed -> R.string.status_delayed
+        FlightStatus.Boarding -> R.string.status_boarding
+        FlightStatus.EnRoute -> R.string.status_en_route
+        FlightStatus.Landed -> R.string.status_landed
+        FlightStatus.Cancelled -> R.string.status_cancelled
+    }
+
+val FlightStatus.icon: ImageVector
+    get() = when (this) {
+        FlightStatus.Scheduled -> Icons.Rounded.Event
+        FlightStatus.OnTime -> Icons.Rounded.CheckCircle
+        FlightStatus.Delayed -> Icons.Rounded.Schedule
+        FlightStatus.Boarding -> Icons.Rounded.MeetingRoom
+        FlightStatus.EnRoute -> Icons.Rounded.Flight
+        FlightStatus.Landed -> Icons.Rounded.FlightLand
+        FlightStatus.Cancelled -> Icons.Rounded.Cancel
+    }
 
 /** Status badge: colour is always paired with an icon and a label. */
 @Composable
