@@ -13,6 +13,7 @@ import app.flyrecorder.data.ClockFormat
 import app.flyrecorder.data.DistanceUnit
 import app.flyrecorder.data.FlightEntity
 import app.flyrecorder.data.FlightRepository
+import app.flyrecorder.data.SampleFlights
 import app.flyrecorder.data.SettingsRepository
 import app.flyrecorder.data.backup.Backup
 import app.flyrecorder.data.importer.FlightyImport
@@ -36,6 +37,8 @@ sealed interface BackupMessage {
     data object NotABackup : BackupMessage
     data object TooNew : BackupMessage
     data object Failed : BackupMessage
+    data class SamplesAdded(val count: Int) : BackupMessage
+    data object SamplesAlreadyLoaded : BackupMessage
 }
 
 /** A backup read and ready to restore, waiting for the user to confirm. */
@@ -112,6 +115,14 @@ class SettingsViewModel(
 
     fun cancelRestore() {
         _pending.value = null
+    }
+
+    fun loadSamples() {
+        viewModelScope.launch {
+            val fresh = SampleFlights.toAdd(flights.flights.first(), clock.instant())
+            if (fresh.isNotEmpty()) flights.addAll(fresh)
+            _message.value = if (fresh.isEmpty()) BackupMessage.SamplesAlreadyLoaded else BackupMessage.SamplesAdded(fresh.size)
+        }
     }
 
     fun messageShown() {

@@ -235,4 +235,12 @@
         <item quantity="other">%d 条记录无法读取。</item>
     </plurals>
     <string name="restore_confirm">恢复</string>
+    <string name="load_samples">载入示例航班</string>
+    <string name="samples_title">载入示例航班？</string>
+    <string name="samples_body">将添加约二十多个虚构航班，方便试用统计和地图。你自己的航班不受影响。示例航班需像其他航班一样逐个删除。</string>
+    <string name="samples_confirm">载入</string>
+    <plurals name="samples_added">
+        <item quantity="other">已添加 %d 个示例航班</item>
+    </plurals>
+    <string name="samples_already_loaded">示例航班已在你的记录中</string>
 </resources>

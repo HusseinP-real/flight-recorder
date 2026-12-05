@@ -247,4 +247,13 @@
         <item quantity="other">%d entries couldn’t be read.</item>
     </plurals>
     <string name="restore_confirm">Restore</string>
+    <string name="load_samples">Load sample flights</string>
+    <string name="samples_title">Load sample flights?</string>
+    <string name="samples_body">Adds about two dozen made-up flights, for trying out Stats and Map. Your own flights stay as they are. Sample flights are deleted one at a time, like any other flight.</string>
+    <string name="samples_confirm">Load</string>
+    <plurals name="samples_added">
+        <item quantity="one">Added %d sample flight</item>
+        <item quantity="other">Added %d sample flights</item>
+    </plurals>
+    <string name="samples_already_loaded">Sample flights are already in your logbook</string>
 </resources>

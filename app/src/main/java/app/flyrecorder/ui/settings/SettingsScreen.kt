@@ -25,9 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
@@ -45,6 +47,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -107,11 +112,26 @@ fun SettingsScreen(
             BackupMessage.NotABackup -> r.getString(R.string.backup_not_a_backup)
             BackupMessage.TooNew -> r.getString(R.string.backup_too_new)
             BackupMessage.Failed -> r.getString(R.string.backup_failed)
+            is BackupMessage.SamplesAdded -> r.getQuantityString(R.plurals.samples_added, m.count, m.count)
+            BackupMessage.SamplesAlreadyLoaded -> r.getString(R.string.samples_already_loaded)
         }
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         viewModel.messageShown()
     }
     val pending by viewModel.pending.collectAsState()
+    var confirmSamples by rememberSaveable { mutableStateOf(false) }
+    if (confirmSamples) {
+        AlertDialog(
+            onDismissRequest = { confirmSamples = false },
+            icon = { Icon(Icons.Rounded.Science, contentDescription = null) },
+            title = { Text(stringResource(R.string.samples_title)) },
+            text = { Text(stringResource(R.string.samples_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmSamples = false; viewModel.loadSamples() }) { Text(stringResource(R.string.samples_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSamples = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     pending?.let { p -> RestoreDialog(p, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore) }
 
     Column(
@@ -192,16 +212,16 @@ fun SettingsScreen(
                 icon = Icons.Rounded.FileDownload,
                 label = stringResource(R.string.import_flighty),
                 value = null,
-                shape = Shapes.segmented(0, 4),
-                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(0, 4)).clickable(onClick = onImportFlighty),
+                shape = Shapes.segmented(0, 5),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(0, 5)).clickable(onClick = onImportFlighty),
                 trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             )
             ListRow(
                 icon = Icons.Rounded.Backup,
                 label = stringResource(R.string.export_backup),
                 value = stringResource(R.string.export_backup_value),
-                shape = Shapes.segmented(1, 4),
-                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 4)).clickable {
+                shape = Shapes.segmented(1, 5),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 5)).clickable {
                     exportJson.launch(viewModel.backupFileName())
                 },
             )
@@ -209,8 +229,8 @@ fun SettingsScreen(
                 icon = Icons.Rounded.TableChart,
                 label = stringResource(R.string.export_csv),
                 value = stringResource(R.string.export_csv_value),
-                shape = Shapes.segmented(2, 4),
-                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(2, 4)).clickable {
+                shape = Shapes.segmented(2, 5),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(2, 5)).clickable {
                     exportCsv.launch(viewModel.csvFileName())
                 },
             )
@@ -218,11 +238,19 @@ fun SettingsScreen(
                 icon = Icons.Rounded.Restore,
                 label = stringResource(R.string.restore_backup),
                 value = null,
-                shape = Shapes.segmented(3, 4),
-                modifier = Modifier.clip(Shapes.segmented(3, 4)).clickable {
+                shape = Shapes.segmented(3, 5),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(3, 5)).clickable {
                     restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 },
                 trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            )
+            ListRow(
+                icon = Icons.Rounded.Science,
+                label = stringResource(R.string.load_samples),
+                value = null,
+                shape = Shapes.segmented(4, 5),
+                modifier = Modifier.clip(Shapes.segmented(4, 5)).clickable { confirmSamples = true },
+                trailingIcon = Icons.Rounded.Add,
             )
 
             Header(R.string.settings_about)

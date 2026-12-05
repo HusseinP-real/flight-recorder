@@ -1,5 +1,6 @@
 package app.flyrecorder.data
 
+import app.flyrecorder.data.importer.FlightyImport
 import app.flyrecorder.model.Cabin
 import app.flyrecorder.model.FlightStatus
 import app.flyrecorder.model.TripPurpose
@@ -9,7 +10,10 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Sample logbook for debug builds: two upcoming trips (relative to now) and history in 2025–2026. */
+/**
+ * Sample logbook: two upcoming trips (relative to now) and history in 2025–2026. Seeded into an
+ * empty logbook in debug builds, and loadable from Settings in any build for testers.
+ */
 object SampleFlights {
     private class Leg(
         val code: String, val from: String, val to: String,
@@ -83,4 +87,8 @@ object SampleFlights {
         )
         return legs.map(::build)
     }
+
+    /** Sample flights not already in [existing], so loading them twice adds nothing the second time. */
+    fun toAdd(existing: List<FlightEntity>, now: Instant): List<FlightEntity> =
+        FlightyImport.withoutDuplicates(create(now), existing).first
 }
