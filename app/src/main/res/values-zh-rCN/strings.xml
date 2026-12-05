@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">flyRecorder</string>
+
+    <string name="nav_flights">航班</string>
+    <string name="nav_stats">统计</string>
+    <string name="nav_map">足迹</string>
+    <string name="add_flight">添加航班</string>
+    <string name="add_flight_prompt">哪个航班？</string>
+    <string name="settings">设置</string>
+
+    <string name="flights_empty_subtitle">还没有航班</string>
+    <string name="flights_empty_body">点击 + 添加第一段航班。下面的状态颜色会跟随当前主题。</string>
+    <string name="stats_subtitle">你的飞行，一目了然</string>
+    <string name="coming_soon">即将推出</string>
+
+    <string name="status_scheduled">已计划</string>
+    <string name="status_on_time">准点</string>
+    <string name="status_delayed">延误</string>
+    <string name="status_boarding">登机中</string>
+    <string name="status_en_route">飞行中</string>
+    <string name="status_landed">已落地</string>
+    <string name="status_cancelled">已取消</string>
+</resources>

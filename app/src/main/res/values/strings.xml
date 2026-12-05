@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">flyRecorder</string>
+
+    <string name="nav_flights">Flights</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_map">Map</string>
+    <string name="add_flight">Add flight</string>
+    <string name="add_flight_prompt">Which flight?</string>
+    <string name="settings">Settings</string>
+
+    <string name="flights_empty_subtitle">No flights yet</string>
+    <string name="flights_empty_body">Add your first flight with the + button. Status colours below follow the current theme.</string>
+    <string name="stats_subtitle">Your flying, all in one place</string>
+    <string name="coming_soon">Coming soon</string>
+
+    <string name="status_scheduled">Scheduled</string>
+    <string name="status_on_time">On time</string>
+    <string name="status_delayed">Delayed</string>
+    <string name="status_boarding">Boarding</string>
+    <string name="status_en_route">En route</string>
+    <string name="status_landed">Landed</string>
+    <string name="status_cancelled">Cancelled</string>
+</resources>

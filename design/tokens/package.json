@@ -1,0 +1,13 @@
+{
+  "name": "flyrecorder-tokens",
+  "private": true,
+  "type": "module",
+  "description": "Generates flyRecorder colour tokens (Figma JSON + Compose Kotlin) with Material Color Utilities, SchemeExpressive, SPEC_2025.",
+  "scripts": {
+    "gen": "esbuild gen-colors.mjs --bundle --platform=node --format=esm --outfile=.gen.bundle.mjs --log-level=error && node .gen.bundle.mjs"
+  },
+  "devDependencies": {
+    "@material/material-color-utilities": "0.4.0",
+    "esbuild": "^0.25.0"
+  }
+}
