@@ -164,4 +164,22 @@
     <string name="suggest_recent">Recent flights</string>
     <string name="lookup_unavailable_continue">Flight lookup isn\'t connected yet. Continue to add the route and times.</string>
     <string name="was_scheduled_for">Was scheduled for %s</string>
+    <!-- Stats -->
+    <string name="stats_all_time">All time</string>
+    <string name="stats_distance">Distance flown</string>
+    <string name="stats_around_earth">km · %1$s× around the Earth</string>
+    <string name="stats_flights">Flights</string>
+    <string name="stats_in_air">In the air</string>
+    <string name="stats_airports">Airports</string>
+    <string name="stats_airlines">Airlines</string>
+    <string name="stats_countries">Countries</string>
+    <string name="stats_aircraft_types">Aircraft types</string>
+    <string name="stats_top_routes">Top routes</string>
+    <string name="stats_top_airports">Top airports</string>
+    <string name="stats_top_aircraft">Aircraft</string>
+    <string name="stats_by_flights">by flights</string>
+    <string name="stats_records">Records</string>
+    <string name="stats_longest">Longest</string>
+    <string name="stats_shortest">Shortest</string>
+    <string name="stats_empty">Your stats show up here once a logged flight has landed.</string>
 </resources>

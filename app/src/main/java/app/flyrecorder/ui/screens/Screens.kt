@@ -95,11 +95,6 @@ private fun PlaceholderCard(text: String) {
 }
 
 @Composable
-fun StatsScreen() = Page(stringResource(R.string.nav_stats), stringResource(R.string.stats_subtitle)) {
-    PlaceholderCard(stringResource(R.string.coming_soon))
-}
-
-@Composable
 fun MapScreen() = Page(stringResource(R.string.nav_map)) {
     PlaceholderCard(stringResource(R.string.coming_soon))
 }

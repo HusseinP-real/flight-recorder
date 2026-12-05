@@ -52,7 +52,7 @@ import androidx.navigation.toRoute
 import app.flyrecorder.ui.importer.ImportScreen
 import app.flyrecorder.ui.screens.MapScreen
 import app.flyrecorder.ui.screens.SettingsScreen
-import app.flyrecorder.ui.screens.StatsScreen
+import app.flyrecorder.ui.stats.StatsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable data object FlightsRoute

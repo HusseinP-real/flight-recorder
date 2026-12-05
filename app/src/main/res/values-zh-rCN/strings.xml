@@ -158,4 +158,22 @@
     <string name="suggest_recent">最近的航班</string>
     <string name="lookup_unavailable_continue">航班查询暂未接入。点继续填写航线和时间。</string>
     <string name="was_scheduled_for">原定 %s</string>
+    <!-- Stats -->
+    <string name="stats_all_time">全部</string>
+    <string name="stats_distance">飞行里程</string>
+    <string name="stats_around_earth">公里 · 绕地球 %1$s 圈</string>
+    <string name="stats_flights">航班</string>
+    <string name="stats_in_air">空中时长</string>
+    <string name="stats_airports">机场</string>
+    <string name="stats_airlines">航司</string>
+    <string name="stats_countries">国家/地区</string>
+    <string name="stats_aircraft_types">机型</string>
+    <string name="stats_top_routes">最常飞航线</string>
+    <string name="stats_top_airports">最常去机场</string>
+    <string name="stats_top_aircraft">机型</string>
+    <string name="stats_by_flights">按航班数</string>
+    <string name="stats_records">纪录</string>
+    <string name="stats_longest">最长</string>
+    <string name="stats_shortest">最短</string>
+    <string name="stats_empty">记录的航班落地后，统计会显示在这里。</string>
 </resources>
