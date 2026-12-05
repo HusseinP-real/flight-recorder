@@ -455,7 +455,7 @@ private fun AirportSuggestions(results: List<Airport>, onPick: (Airport) -> Unit
                     Text(a.iata, style = MaterialTheme.typography.titleSmall, color = if (top) c.onPrimary else c.onSurface)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(if (a.name == a.city) a.city else "${a.city} ${a.name}", style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1)
+                    Text(a.displayName, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1)
                     Text(
                         "${a.city}, ${Locale.Builder().setRegion(a.countryCode).build().displayCountry}",
                         style = MaterialTheme.typography.bodySmall,

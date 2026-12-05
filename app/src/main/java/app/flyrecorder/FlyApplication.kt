@@ -1,6 +1,7 @@
 package app.flyrecorder
 
 import android.app.Application
+import app.flyrecorder.data.Airports
 import app.flyrecorder.data.FlightRepository
 import app.flyrecorder.data.FlyDatabase
 import app.flyrecorder.data.SampleFlights
@@ -25,6 +26,8 @@ class FlyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Airports.install { assets.open("airports.tsv") }
+        appScope.launch { Airports["SYD"] } // warm the index off the main thread
         container = AppContainer(this)
         if (BuildConfig.DEBUG) {
             appScope.launch { container.flights.seedIfEmpty { SampleFlights.create(container.clock.instant()) } }

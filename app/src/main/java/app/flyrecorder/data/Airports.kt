@@ -1,5 +1,6 @@
 package app.flyrecorder.data
 
+import java.io.InputStream
 import java.time.ZoneId
 
 data class Airport(
@@ -10,17 +11,77 @@ data class Airport(
     val lat: Double,
     val lon: Double,
     val zone: ZoneId,
-)
+    /** True when [name] is already a complete airport name (bundled data), not a short curated label. */
+    val fullName: Boolean = false,
+) {
+    /** "Melbourne Tullamarine" for curated short names; dataset names ("Melbourne Avalon") as they are. */
+    val displayName: String
+        get() = if (fullName || name.contains(city, ignoreCase = true)) name else "$city $name"
+}
+
+/** Rough airport size from the bundled dataset; used to rank search results. */
+enum class AirportSize { Large, Medium, Small }
+
+/** Lookup + autocomplete over a fixed set of airports. Earlier entries win on duplicate codes. */
+class AirportIndex(airports: List<Pair<Airport, AirportSize>>) {
+    private val byCode: Map<String, Pair<Airport, AirportSize>> =
+        LinkedHashMap<String, Pair<Airport, AirportSize>>().apply { airports.forEach { putIfAbsent(it.first.iata, it) } }
+
+    operator fun get(iata: String): Airport? = byCode[iata.uppercase()]?.first
+
+    val all: List<Airport> get() = byCode.values.map { it.first }
+
+    val size: Int get() = byCode.size
+
+    /**
+     * Autocomplete: exact code first; then code / city / name prefixes; then any substring match.
+     * Within a tier, bigger airports come first so "mel" lists Avalon before Melbourne, Florida.
+     */
+    fun search(query: String, limit: Int = 6): List<Airport> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        fun rank(a: Airport): Int? = when {
+            a.iata.equals(q, ignoreCase = true) -> 0
+            a.iata.startsWith(q, ignoreCase = true) ||
+                a.city.startsWith(q, ignoreCase = true) ||
+                a.name.startsWith(q, ignoreCase = true) -> 1
+            q.length >= 3 && (a.city.contains(q, ignoreCase = true) || a.name.contains(q, ignoreCase = true)) -> 2
+            else -> null
+        }
+        return byCode.values
+            .mapNotNull { (a, size) -> rank(a)?.let { Triple(it, size, a) } }
+            .sortedWith(compareBy({ it.first }, { it.second }, { it.third.iata }))
+            .take(limit)
+            .map { it.third }
+    }
+
+    companion object {
+        /**
+         * Parses the bundled `airports.tsv` (see design/airports/gen_airports.py):
+         * `iata name city country lat lon tz size`, with a header row. Bad rows are skipped.
+         */
+        fun parseTsv(lines: Sequence<String>): List<Pair<Airport, AirportSize>> = lines.drop(1).mapNotNull { line ->
+            val f = line.split('\t')
+            if (f.size < 8) return@mapNotNull null
+            val zone = runCatching { ZoneId.of(f[6]) }.getOrNull() ?: return@mapNotNull null
+            val lat = f[4].toDoubleOrNull() ?: return@mapNotNull null
+            val lon = f[5].toDoubleOrNull() ?: return@mapNotNull null
+            val size = when (f[7]) { "L" -> AirportSize.Large; "M" -> AirportSize.Medium; else -> AirportSize.Small }
+            Airport(f[0], f[2], f[1], f[3], lat, lon, zone, fullName = true) to size
+        }.toList()
+    }
+}
 
 /**
- * Bundled airport reference data. A small hand-picked set for now (Australian domestic network
- * plus common long-haul destinations); to be replaced by a full dataset or the flight data API.
+ * Airport reference data: a hand-tuned set (short display names) layered over the full
+ * OurAirports-derived list bundled in assets. Until [install] is called (e.g. in JVM tests)
+ * only the hand-tuned set is available.
  */
 object Airports {
     private fun a(iata: String, city: String, name: String, cc: String, lat: Double, lon: Double, zone: String) =
-        Airport(iata, city, name, cc, lat, lon, ZoneId.of(zone))
+        Airport(iata, city, name, cc, lat, lon, ZoneId.of(zone)) to AirportSize.Large
 
-    private val byCode = listOf(
+    private val curated = listOf(
         a("SYD", "Sydney", "Kingsford Smith", "AU", -33.9461, 151.1772, "Australia/Sydney"),
         a("MEL", "Melbourne", "Tullamarine", "AU", -37.6690, 144.8410, "Australia/Melbourne"),
         a("BNE", "Brisbane", "Brisbane", "AU", -27.3842, 153.1175, "Australia/Brisbane"),
@@ -44,30 +105,27 @@ object Airports {
         a("DXB", "Dubai", "Dubai", "AE", 25.2532, 55.3657, "Asia/Dubai"),
         a("LHR", "London", "Heathrow", "GB", 51.4700, -0.4543, "Europe/London"),
         a("LAX", "Los Angeles", "Los Angeles", "US", 33.9416, -118.4085, "America/Los_Angeles"),
-    ).associateBy { it.iata }
+    )
 
-    operator fun get(iata: String): Airport? = byCode[iata.uppercase()]
+    @Volatile private var source: (() -> InputStream)? = null
 
-    val all: Collection<Airport> get() = byCode.values
-
-    /** Autocomplete: exact code first, then code prefix, city prefix, then any name/city match. */
-    fun search(query: String, limit: Int = 6): List<Airport> {
-        val q = query.trim()
-        if (q.isEmpty()) return emptyList()
-        fun rank(a: Airport): Int? = when {
-            a.iata.equals(q, ignoreCase = true) -> 0
-            a.iata.startsWith(q, ignoreCase = true) -> 1
-            a.city.startsWith(q, ignoreCase = true) -> 2
-            a.name.startsWith(q, ignoreCase = true) -> 3
-            a.city.contains(q, ignoreCase = true) || a.name.contains(q, ignoreCase = true) -> 4
-            else -> null
-        }
-        return byCode.values
-            .mapNotNull { a -> rank(a)?.let { it to a } }
-            .sortedWith(compareBy({ it.first }, { it.second.iata }))
-            .take(limit)
-            .map { it.second }
+    /** Registers the bundled dataset; it is read lazily on first lookup. */
+    fun install(open: () -> InputStream) {
+        source = open
     }
+
+    private val index: AirportIndex by lazy {
+        val bundled = source?.let { open ->
+            runCatching { open().bufferedReader().useLines { AirportIndex.parseTsv(it) } }.getOrDefault(emptyList())
+        }.orEmpty()
+        AirportIndex(curated + bundled)
+    }
+
+    operator fun get(iata: String): Airport? = index[iata]
+
+    val all: List<Airport> get() = index.all
+
+    fun search(query: String, limit: Int = 6): List<Airport> = index.search(query, limit)
 }
 
 object Airlines {
