@@ -33,7 +33,7 @@ class FlightyImportTest {
             "Airline" to "QFA", "Flight" to "401", "From" to "SYD", "To" to "MEL",
             "Take off (Scheduled)" to "2025-03-14T06:00", "Landing (Scheduled)" to "2025-03-14T07:35",
             "Take off (Actual)" to "2025-03-14T06:12", "Tail Number" to "vh-vza", "Cabin Class" to "ECONOMY",
-            "Flight Reason" to "LEISURE", "Seat" to "14a", "Dep Terminal" to "3",
+            "Flight Reason" to "LEISURE", "Seat" to "14a", "Dep Terminal" to "3", "PNR" to " xyz 789",
         ))
         assertTrue(r.skipped.isEmpty())
         val f = r.flights.single()
@@ -43,6 +43,7 @@ class FlightyImportTest {
         assertEquals(ZonedDateTime.of(2025, 3, 14, 6, 12, 0, 0, ZoneId.of("Australia/Sydney")).toInstant(), f.departureActual)
         assertEquals("VH-VZA", f.registration)
         assertEquals("14A", f.seat)
+        assertEquals("XYZ789", f.bookingRef)
         assertEquals("3", f.departureTerminal)
         assertEquals(Cabin.Economy, f.cabin)
         assertEquals(TripPurpose.Leisure, f.purpose)
@@ -56,6 +57,7 @@ class FlightyImportTest {
             "Take off (Scheduled)" to "2026-02-01T19:30", "Landing (Scheduled)" to "2026-02-01T10:45",
         )).flights.single()
         assertEquals("6", f.flightNumber)
+        assertNull(f.bookingRef)
         assertEquals(12 * 60 + 15L, java.time.Duration.between(f.departureScheduled, f.arrivalScheduled).toMinutes())
     }
 

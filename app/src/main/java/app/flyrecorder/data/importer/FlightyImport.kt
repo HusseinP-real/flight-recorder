@@ -36,6 +36,7 @@ object FlightyImport {
         const val LANDING_ACTUAL = "Landing (Actual)"
         const val AIRCRAFT = "Aircraft Type Name"
         const val TAIL = "Tail Number"
+        const val PNR = "PNR"
         const val SEAT = "Seat"
         const val CABIN = "Cabin Class"
         const val REASON = "Flight Reason"
@@ -138,6 +139,7 @@ object FlightyImport {
                 seat = col(Col.SEAT)?.uppercase(),
                 aircraft = col(Col.AIRCRAFT),
                 registration = col(Col.TAIL)?.uppercase(),
+                bookingRef = col(Col.PNR)?.filterNot { it.isWhitespace() }?.uppercase(),
                 distanceKm = greatCircleKm(from, to),
                 status = status,
                 notes = notes,
