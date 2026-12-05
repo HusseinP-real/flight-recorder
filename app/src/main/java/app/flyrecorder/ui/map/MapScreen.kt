@@ -101,20 +101,24 @@ fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit
             val b = constraints.maxHeight - SheetHeight.toPx()
             Area(0f, t, constraints.maxWidth.toFloat(), b.coerceAtLeast(t + 1))
         }
-        fun fit() = if (world.isEmpty()) {
-            Viewport(projection.project(LatLon(-25.0, 135.0)), area.width / 1.2)
-        } else {
-            fitViewport(world, area.width.toDouble(), area.height.toDouble(), with(density) { 48.dp.toPx().toDouble() }, minSpan = 0.25)
-        }
+        fun clamped(v: Viewport) = clampViewport(v, area.width.toDouble(), area.height.toDouble())
+        fun fit() = clamped(
+            if (world.isEmpty()) {
+                Viewport(projection.project(LatLon(-25.0, 135.0)), area.width / 1.2)
+            } else {
+                fitViewport(world, area.width.toDouble(), area.height.toDouble(), with(density) { 48.dp.toPx().toDouble() }, minSpan = 0.25)
+            },
+        )
         var viewport by remember(world, area) { mutableStateOf(fit()) }
         fun zoom(factor: Double, focus: Offset = Offset(area.cx, area.cy)) {
             val v = viewport
-            val newScale = (v.scale * factor).coerceIn(area.width / (2.2 * PI), area.width * 40.0)
+            val newScale = (v.scale * factor)
+                .coerceIn(minScale(area.width.toDouble(), area.height.toDouble()), area.width * 40.0)
             val k = 1 / v.scale - 1 / newScale
-            viewport = Viewport(
+            viewport = clamped(Viewport(
                 WorldPoint(v.center.x + (focus.x - area.cx) * k, v.center.y - (focus.y - area.cy) * k),
                 newScale,
-            )
+            ))
         }
 
         RouteCanvas(
@@ -127,7 +131,7 @@ fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit
             modifier = Modifier.fillMaxSize().pointerInput(area) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
                     val v = viewport
-                    viewport = v.copy(center = WorldPoint(v.center.x - pan.x / v.scale, v.center.y + pan.y / v.scale))
+                    viewport = clamped(v.copy(center = WorldPoint(v.center.x - pan.x / v.scale, v.center.y + pan.y / v.scale)))
                     if (gestureZoom != 1f) zoom(gestureZoom.toDouble(), centroid)
                 }
             },
@@ -202,14 +206,15 @@ private fun RouteCanvas(
             val ws = step / s
             val x0 = viewport.center.x - (area.cx) / s
             val x1 = viewport.center.x + (size.width - area.cx) / s
-            val y0 = viewport.center.y - (size.height - area.cy) / s
-            val y1 = viewport.center.y + area.cy / s
+            // Only inside the map's bounds: past them the grid would invert to the poles and fill forever.
+            val y0 = maxOf(viewport.center.y - (size.height - area.cy) / s, WorldBounds.minY)
+            val y1 = minOf(viewport.center.y + area.cy / s, WorldBounds.maxY)
             val dots = ArrayList<Offset>(4096)
             var gy = floor(y0 / ws) * ws
             while (gy <= y1) {
                 var gx = floor(x0 / ws) * ws
                 while (gx <= x1) {
-                    if (abs(gx) <= PI) {
+                    if (gx >= WorldBounds.minX && gx <= WorldBounds.maxX) {
                         val ll = projection.invert(WorldPoint(gx, gy))
                         if (land.isLand(ll.lat, ll.lon)) dots += screen(WorldPoint(gx, gy))
                     }

@@ -30,6 +30,10 @@ object FlightyImport {
         const val DEP_GATE = "Dep Gate"
         const val ARR_TERMINAL = "Arr Terminal"
         const val DIVERTED_TO = "Diverted To"
+        const val GATE_DEP_SCHEDULED = "Gate Departure (Scheduled)"
+        const val GATE_DEP_ACTUAL = "Gate Departure (Actual)"
+        const val GATE_ARR_SCHEDULED = "Gate Arrival (Scheduled)"
+        const val GATE_ARR_ACTUAL = "Gate Arrival (Actual)"
         const val TAKEOFF_SCHEDULED = "Take off (Scheduled)"
         const val TAKEOFF_ACTUAL = "Take off (Actual)"
         const val LANDING_SCHEDULED = "Landing (Scheduled)"
@@ -101,10 +105,14 @@ object FlightyImport {
                 return@forEachIndexed
             }
 
-            val depSched = col(Col.TAKEOFF_SCHEDULED)?.let { localTime(it, from.zone) }
-            val depActual = col(Col.TAKEOFF_ACTUAL)?.let { localTime(it, from.zone) }
-            val arrSched = col(Col.LANDING_SCHEDULED)?.let { localTime(it, to.zone) }
-            val arrActual = col(Col.LANDING_ACTUAL)?.let { localTime(it, to.zone) }
+            // Airline schedules are gate times, and Flighty often leaves the runway columns empty,
+            // so prefer gate times and fall back to take-off / landing.
+            fun time(zone: ZoneId, vararg names: String): Instant? =
+                names.firstNotNullOfOrNull { n -> col(n)?.let { localTime(it, zone) } }
+            val depSched = time(from.zone, Col.GATE_DEP_SCHEDULED, Col.TAKEOFF_SCHEDULED)
+            val depActual = time(from.zone, Col.GATE_DEP_ACTUAL, Col.TAKEOFF_ACTUAL)
+            val arrSched = time(to.zone, Col.GATE_ARR_SCHEDULED, Col.LANDING_SCHEDULED)
+            val arrActual = time(to.zone, Col.GATE_ARR_ACTUAL, Col.LANDING_ACTUAL)
             val departure = depSched ?: depActual
             val arrival = arrSched ?: arrActual
             if (departure == null || arrival == null) {

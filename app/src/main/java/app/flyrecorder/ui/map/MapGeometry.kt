@@ -20,6 +20,21 @@ data class WorldPoint(val x: Double, val y: Double)
 
 private const val MAX_LAT = 82.0
 
+/** Southern edge of the drawn map: south of this there's only Antarctica, stretched huge by Mercator. */
+const val MAP_SOUTH_LAT = -58.0
+
+private fun mercatorY(lat: Double): Double = ln(tan(PI / 4 + Math.toRadians(lat) / 2))
+
+/** The finite world plane the map is drawn on: one turn of longitude, [MAP_SOUTH_LAT]..[MAX_LAT]. */
+object WorldBounds {
+    const val minX = -PI
+    const val maxX = PI
+    val minY = mercatorY(MAP_SOUTH_LAT)
+    val maxY = mercatorY(MAX_LAT)
+    val width get() = maxX - minX
+    val height get() = maxY - minY
+}
+
 /** -180..180 */
 fun wrapLon(lon: Double): Double = ((lon + 180) % 360 + 360) % 360 - 180
 
@@ -86,4 +101,24 @@ fun fitViewport(points: List<WorldPoint>, width: Double, height: Double, padding
     val spanX = max(maxX - minX, minSpan); val spanY = max(maxY - minY, minSpan)
     val scale = min((width - 2 * padding) / spanX, (height - 2 * padding) / spanY)
     return Viewport(WorldPoint((minX + maxX) / 2, (minY + maxY) / 2), scale)
+}
+
+/** Smallest scale allowed: the whole map fits in a [width] × [height] area. */
+fun minScale(width: Double, height: Double): Double = min(width / WorldBounds.width, height / WorldBounds.height)
+
+/**
+ * Keeps the map edge from leaving the [width] × [height] area: when the map is larger than the area the
+ * view can't pan past an edge, and along an axis where it's smaller it stays centred.
+ */
+fun clampViewport(v: Viewport, width: Double, height: Double): Viewport {
+    val scale = max(v.scale, minScale(width, height))
+    fun axis(c: Double, half: Double, lo: Double, hi: Double) =
+        if (2 * half >= hi - lo) (lo + hi) / 2 else c.coerceIn(lo + half, hi - half)
+    return Viewport(
+        WorldPoint(
+            axis(v.center.x, width / 2 / scale, WorldBounds.minX, WorldBounds.maxX),
+            axis(v.center.y, height / 2 / scale, WorldBounds.minY, WorldBounds.maxY),
+        ),
+        scale,
+    )
 }

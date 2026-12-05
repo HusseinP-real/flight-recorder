@@ -51,6 +51,22 @@ class FlightyImportTest {
         assertTrue(f.distanceKm in 690..720)
     }
 
+    @Test fun usesGateTimesWhenRunwayTimesAreEmpty() {
+        // Shape of a real export: only the gate columns are filled in.
+        val r = parse(row(
+            "Airline" to "JST", "Flight" to "823", "From" to "BNE", "To" to "SYD",
+            "Gate Departure (Scheduled)" to "2025-07-26T17:40", "Gate Departure (Actual)" to "2025-07-26T18:03",
+            "Gate Arrival (Scheduled)" to "2025-07-26T19:20", "Gate Arrival (Actual)" to "2025-07-26T19:26:40",
+        ))
+        assertTrue(r.skipped.isEmpty())
+        val f = r.flights.single()
+        assertEquals("JQ", f.airlineIata)
+        assertEquals(ZonedDateTime.of(2025, 7, 26, 17, 40, 0, 0, ZoneId.of("Australia/Brisbane")).toInstant(), f.departureScheduled)
+        assertEquals(ZonedDateTime.of(2025, 7, 26, 18, 3, 0, 0, ZoneId.of("Australia/Brisbane")).toInstant(), f.departureActual)
+        assertEquals(ZonedDateTime.of(2025, 7, 26, 19, 26, 40, 0, ZoneId.of("Australia/Sydney")).toInstant(), f.arrivalActual)
+        assertEquals(FlightStatus.Landed, f.status)
+    }
+
     @Test fun crossDateLineUsesDestinationZone() {
         val f = parse(row(
             "Airline" to "NZ", "Flight" to "NZ6", "From" to "AKL", "To" to "LAX",
@@ -108,6 +124,7 @@ class FlightyImportTest {
         assertEquals("QF" to "401", FlightyImport.airlineAndNumber("QFA", "401"))
         assertEquals("QF" to "401", FlightyImport.airlineAndNumber("Qantas", "QF401"))
         assertEquals("CA" to "174", FlightyImport.airlineAndNumber("", "CA0174"))
+        assertEquals("A6" to "7208", FlightyImport.airlineAndNumber("OTC", "7208"))
         assertNull(FlightyImport.airlineAndNumber("Some Unknown Air", "123"))
     }
 
