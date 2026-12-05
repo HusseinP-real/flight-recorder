@@ -1,0 +1,161 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "0f06bfed6b33f82422fbc6bf768c8fd5",
+    "entities": [
+      {
+        "tableName": "flights",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `airlineIata` TEXT NOT NULL, `flightNumber` TEXT NOT NULL, `fromIata` TEXT NOT NULL, `toIata` TEXT NOT NULL, `departureScheduled` INTEGER NOT NULL, `arrivalScheduled` INTEGER NOT NULL, `departureActual` INTEGER, `arrivalActual` INTEGER, `departureTerminal` TEXT, `arrivalTerminal` TEXT, `gate` TEXT, `seat` TEXT, `aircraft` TEXT, `registration` TEXT, `distanceKm` INTEGER NOT NULL, `status` TEXT NOT NULL, `notes` TEXT, `baggageBelt` TEXT, `cabin` TEXT, `purpose` TEXT, `bookingRef` TEXT, `createdAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "airlineIata",
+            "columnName": "airlineIata",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flightNumber",
+            "columnName": "flightNumber",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromIata",
+            "columnName": "fromIata",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toIata",
+            "columnName": "toIata",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "departureScheduled",
+            "columnName": "departureScheduled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "arrivalScheduled",
+            "columnName": "arrivalScheduled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "departureActual",
+            "columnName": "departureActual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "arrivalActual",
+            "columnName": "arrivalActual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "departureTerminal",
+            "columnName": "departureTerminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "arrivalTerminal",
+            "columnName": "arrivalTerminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "gate",
+            "columnName": "gate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "seat",
+            "columnName": "seat",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aircraft",
+            "columnName": "aircraft",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "registration",
+            "columnName": "registration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "distanceKm",
+            "columnName": "distanceKm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "baggageBelt",
+            "columnName": "baggageBelt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cabin",
+            "columnName": "cabin",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "purpose",
+            "columnName": "purpose",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bookingRef",
+            "columnName": "bookingRef",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_flights_departureScheduled",
+            "unique": false,
+            "columnNames": [
+              "departureScheduled"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flights_departureScheduled` ON `${TABLE_NAME}` (`departureScheduled`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0f06bfed6b33f82422fbc6bf768c8fd5')"
+    ]
+  }
+}

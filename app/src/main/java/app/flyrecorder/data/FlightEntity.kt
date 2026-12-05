@@ -3,7 +3,9 @@ package app.flyrecorder.data
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.flyrecorder.model.Cabin
 import app.flyrecorder.model.FlightStatus
+import app.flyrecorder.model.TripPurpose
 import java.time.Instant
 
 /**
@@ -30,6 +32,11 @@ data class FlightEntity(
     val distanceKm: Int,
     val status: FlightStatus = FlightStatus.Scheduled,
     val notes: String? = null,
+    // v2
+    val baggageBelt: String? = null,
+    val cabin: Cabin? = null,
+    val purpose: TripPurpose? = null,
+    val bookingRef: String? = null,
     val createdAt: Instant = Instant.now(),
 ) {
     val flightCode: String get() = airlineIata + flightNumber

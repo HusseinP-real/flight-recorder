@@ -44,4 +44,44 @@
     <string name="tile_seat">Seat</string>
     <string name="unit_km">km</string>
     <string name="duration_hm">%1$dh %2$02dm</string>
+    <string name="back">Back</string>
+    <string name="share">Share</string>
+    <string name="share_text">%1$s %2$s → %3$s · %4$s · departs %5$s, arrives %6$s</string>
+    <string name="detail_not_found">This flight no longer exists.</string>
+    <string name="distance_duration">%1$s km · %2$s</string>
+    <plurals name="departs_in_days">
+        <item quantity="one">Departs in %d day</item>
+        <item quantity="other">Departs in %d days</item>
+    </plurals>
+    <string name="departs_today">Departs today</string>
+    <string name="departs_tomorrow">Departs tomorrow</string>
+    <string name="in_the_air">In the air</string>
+    <string name="flown_on">Flown on %s</string>
+    <string name="label_departure">Departure</string>
+    <string name="label_arrival">Arrival</string>
+    <string name="chip_baggage">Baggage</string>
+    <string name="leg_in_air">%s in the air</string>
+    <string name="section_your_trip">Your trip</string>
+    <string name="section_aircraft">Aircraft</string>
+    <string name="row_seat">Seat</string>
+    <string name="row_cabin">Cabin</string>
+    <string name="row_purpose">Purpose</string>
+    <string name="row_booking_ref">Booking ref</string>
+    <string name="row_type">Type</string>
+    <string name="row_registration">Registration</string>
+    <string name="seat_window">Window</string>
+    <string name="seat_middle">Middle</string>
+    <string name="seat_aisle">Aisle</string>
+    <string name="cabin_economy">Economy</string>
+    <string name="cabin_premium_economy">Premium Economy</string>
+    <string name="cabin_business">Business</string>
+    <string name="cabin_first">First</string>
+    <string name="purpose_leisure">Leisure</string>
+    <string name="purpose_business">Business</string>
+    <string name="purpose_other">Other</string>
+    <string name="flown_before_title">You\'ve flown %s before</string>
+    <plurals name="flown_before_body">
+        <item quantity="one">%1$d time · last on %2$s, %3$s → %4$s</item>
+        <item quantity="other">%1$d times · last on %2$s, %3$s → %4$s</item>
+    </plurals>
 </resources>

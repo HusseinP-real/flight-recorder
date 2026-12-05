@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -40,13 +41,19 @@ val Cookie9Shape = PolygonShape(
 
 /** Airline mark: IATA code on a cookie shape. TODO: real airline logos. */
 @Composable
-fun AirlineMark(code: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun AirlineMark(
+    code: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    container: Color = MaterialTheme.colorScheme.primaryContainer,
+    content: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+) {
     Box(
         modifier = modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.primaryContainer, Cookie9Shape),
+            .background(container, Cookie9Shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(code, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(code, style = MaterialTheme.typography.labelLarge, color = content)
     }
 }

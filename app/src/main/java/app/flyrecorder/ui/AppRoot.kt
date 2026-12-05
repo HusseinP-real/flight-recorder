@@ -1,6 +1,12 @@
 package app.flyrecorder.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -37,6 +43,7 @@ import app.flyrecorder.R
 import app.flyrecorder.ui.components.BottomDissolve
 import app.flyrecorder.ui.components.FloatingNavBar
 import app.flyrecorder.ui.components.NavItem
+import app.flyrecorder.ui.detail.FlightDetailScreen
 import app.flyrecorder.ui.home.HomeScreen
 import app.flyrecorder.ui.screens.AddFlightScreen
 import app.flyrecorder.ui.screens.MapScreen
@@ -49,6 +56,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object MapRoute
 @Serializable data object AddFlightRoute
 @Serializable data object SettingsRoute
+@Serializable data class FlightDetailRoute(val id: Long)
 
 private val tabRoutes = listOf(FlightsRoute, StatsRoute, MapRoute)
 
@@ -66,12 +74,28 @@ fun AppRoot() {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         NavHost(nav, startDestination = FlightsRoute, modifier = Modifier.fillMaxSize()) {
-            composable<FlightsRoute> { HomeScreen(onOpenSettings = { nav.navigate(SettingsRoute) }) }
+            composable<FlightsRoute> {
+                HomeScreen(
+                    onOpenSettings = { nav.navigate(SettingsRoute) },
+                    onOpenFlight = { id -> nav.navigate(FlightDetailRoute(id)) },
+                )
+            }
+            composable<FlightDetailRoute> { FlightDetailScreen(onBack = { nav.popBackStack() }) }
             composable<StatsRoute> { StatsScreen() }
             composable<MapRoute> { MapScreen() }
             composable<AddFlightRoute> { AddFlightScreen(onClose = { nav.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
         }
+
+        // Status-bar scrim: content scrolls edge-to-edge but never collides with the clock/icons.
+        val surface = MaterialTheme.colorScheme.surface
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = 12.dp)))
+                .background(Brush.verticalGradient(0.6f to surface, 1f to surface.copy(alpha = 0f))),
+        )
 
         if (selectedTab >= 0) {
             BottomDissolve(Modifier.align(Alignment.BottomCenter))

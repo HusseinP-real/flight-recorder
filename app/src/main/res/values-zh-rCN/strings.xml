@@ -42,4 +42,42 @@
     <string name="tile_seat">座位</string>
     <string name="unit_km">公里</string>
     <string name="duration_hm">%1$d小时%2$02d分</string>
+    <string name="back">返回</string>
+    <string name="share">分享</string>
+    <string name="share_text">%1$s %2$s → %3$s · %4$s · %5$s 起飞，%6$s 到达</string>
+    <string name="detail_not_found">该航班已不存在。</string>
+    <string name="distance_duration">%1$s 公里 · %2$s</string>
+    <plurals name="departs_in_days">
+        <item quantity="other">%d 天后起飞</item>
+    </plurals>
+    <string name="departs_today">今天起飞</string>
+    <string name="departs_tomorrow">明天起飞</string>
+    <string name="in_the_air">飞行中</string>
+    <string name="flown_on">已于 %s 飞行</string>
+    <string name="label_departure">出发</string>
+    <string name="label_arrival">到达</string>
+    <string name="chip_baggage">行李转盘</string>
+    <string name="leg_in_air">飞行 %s</string>
+    <string name="section_your_trip">你的行程</string>
+    <string name="section_aircraft">机型</string>
+    <string name="row_seat">座位</string>
+    <string name="row_cabin">舱位</string>
+    <string name="row_purpose">出行目的</string>
+    <string name="row_booking_ref">订座编号</string>
+    <string name="row_type">机型</string>
+    <string name="row_registration">注册号</string>
+    <string name="seat_window">靠窗</string>
+    <string name="seat_middle">中间</string>
+    <string name="seat_aisle">靠过道</string>
+    <string name="cabin_economy">经济舱</string>
+    <string name="cabin_premium_economy">超级经济舱</string>
+    <string name="cabin_business">商务舱</string>
+    <string name="cabin_first">头等舱</string>
+    <string name="purpose_leisure">休闲</string>
+    <string name="purpose_business">商务</string>
+    <string name="purpose_other">其他</string>
+    <string name="flown_before_title">你之前乘坐过 %s</string>
+    <plurals name="flown_before_body">
+        <item quantity="other">第 %1$d 次 · 上次是 %2$s，%3$s → %4$s</item>
+    </plurals>
 </resources>

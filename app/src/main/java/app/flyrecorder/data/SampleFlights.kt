@@ -1,6 +1,8 @@
 package app.flyrecorder.data
 
+import app.flyrecorder.model.Cabin
 import app.flyrecorder.model.FlightStatus
+import app.flyrecorder.model.TripPurpose
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -15,6 +17,10 @@ object SampleFlights {
         val aircraft: String, val seat: String? = null,
         val depT: String? = null, val arrT: String? = null, val gate: String? = null,
         val status: FlightStatus = FlightStatus.Landed,
+        val rego: String? = null,
+        val cabin: Cabin = Cabin.Economy,
+        val purpose: TripPurpose = TripPurpose.Leisure,
+        val booking: String? = null,
     )
 
     private fun build(leg: Leg): FlightEntity {
@@ -35,6 +41,10 @@ object SampleFlights {
             aircraft = leg.aircraft,
             distanceKm = greatCircleKm(from, to),
             status = leg.status,
+            registration = leg.rego,
+            cabin = leg.cabin,
+            purpose = leg.purpose,
+            bookingRef = leg.booking,
         )
     }
 
@@ -43,15 +53,15 @@ object SampleFlights {
         fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
         val legs = listOf(
             // Upcoming
-            Leg("QF401", "SYD", "MEL", today.plusDays(13), "06:00", 95, "Boeing 737-800", "14A", "T3", "T1", "5", FlightStatus.OnTime),
-            Leg("VA327", "MEL", "BNE", today.plusDays(17), "18:00", 135, "Boeing 737-800", "9F", "T3", "D", status = FlightStatus.Scheduled),
+            Leg("QF401", "SYD", "MEL", today.plusDays(13), "06:00", 95, "Boeing 737-800", "14A", "T3", "T1", "5", FlightStatus.OnTime, rego = "VH-VZA", booking = "QX7K2M"),
+            Leg("VA327", "MEL", "BNE", today.plusDays(17), "18:00", 135, "Boeing 737-800", "9F", "T3", "D", status = FlightStatus.Scheduled, rego = "VH-YIR", purpose = TripPurpose.Business, booking = "VB4N9P"),
             // 2026
             Leg("QF575", "SYD", "PER", d(2026, 12, 3), "08:50", 315, "A330-200", "3A", "T3", "T4"),
             Leg("JQ771", "ADL", "SYD", d(2026, 11, 21), "13:25", 125, "A320", "12C", arrT = "T2"),
-            Leg("QF737", "SYD", "ADL", d(2026, 11, 8), "09:15", 125, "737-800", "18F", "T3", "T1"),
+            Leg("QF737", "SYD", "ADL", d(2026, 11, 8), "09:15", 125, "737-800", "18F", "T3", "T1", rego = "VH-VZA"),
             Leg("VA841", "MEL", "SYD", d(2026, 10, 19), "17:00", 90, "737-800", "6A", "T3", "T2"),
-            Leg("QF409", "SYD", "MEL", d(2026, 10, 15), "07:00", 95, "737-800", "22A", "T3", "T1"),
-            Leg("SQ231", "SIN", "SYD", d(2026, 9, 2), "20:55", 465, "A380-800", "61A", "T3", "T1"),
+            Leg("QF409", "SYD", "MEL", d(2026, 10, 15), "07:00", 95, "737-800", "22A", "T3", "T1", rego = "VH-VZA", purpose = TripPurpose.Business),
+            Leg("SQ231", "SIN", "SYD", d(2026, 9, 2), "20:55", 465, "A380-800", "61A", "T3", "T1", rego = "9V-SKS", cabin = Cabin.PremiumEconomy),
             Leg("SQ222", "SYD", "SIN", d(2026, 8, 24), "16:05", 485, "A350-900", "45K", "T1", "T3"),
             Leg("VA930", "BNE", "SYD", d(2026, 7, 12), "15:30", 95, "737-8", "4F", "D", "T2"),
             Leg("QF520", "SYD", "BNE", d(2026, 7, 9), "10:00", 90, "737-800", "11A", "T3", "D"),

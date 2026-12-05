@@ -41,16 +41,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
+import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.theme.FlyMotion
 import app.flyrecorder.ui.theme.Shapes
 
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
+    onOpenFlight: (Long) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeContent(state, onSelectFilter = viewModel::select, onOpenSettings = onOpenSettings)
+    HomeContent(state, onSelectFilter = viewModel::select, onOpenSettings = onOpenSettings, onOpenFlight = onOpenFlight)
 }
 
 @Composable
@@ -58,6 +60,7 @@ fun HomeContent(
     state: HomeUiState,
     onSelectFilter: (HomeFilter) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenFlight: (Long) -> Unit,
 ) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     LazyColumn(
@@ -76,11 +79,11 @@ fun HomeContent(
             item(key = "upcomingHeader") {
                 SectionHeader(
                     stringResource(R.string.section_upcoming),
-                    pluralStringResource(R.plurals.flight_count, state.upcoming.size, state.upcoming.size),
+                    meta = pluralStringResource(R.plurals.flight_count, state.upcoming.size, state.upcoming.size),
                 )
             }
             item(key = "u${state.upcoming.first().id}") {
-                UpcomingFlightCard(state.upcoming.first(), Modifier.padding(horizontal = 16.dp).animateItem())
+                UpcomingFlightCard(state.upcoming.first(), { onOpenFlight(state.upcoming.first().id) }, Modifier.padding(horizontal = 16.dp).animateItem())
             }
             val rest = state.upcoming.drop(1)
             itemsIndexed(rest, key = { _, f -> "u${f.id}" }) { i, f ->
@@ -88,6 +91,7 @@ fun HomeContent(
                     flight = f,
                     meta = "${f.airlineName} ${f.flightCode} · ${f.weekdayTime}",
                     shape = Shapes.segmented(i, rest.size),
+                    onClick = { onOpenFlight(f.id) },
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(top = if (i == 0) 8.dp else 2.dp)
@@ -101,7 +105,7 @@ fun HomeContent(
             item(key = "h${section.year}") {
                 SectionHeader(
                     stringResource(R.string.section_history_year, section.year),
-                    stringResource(
+                    meta = stringResource(
                         R.string.history_meta,
                         pluralStringResource(R.plurals.flight_count, section.flights.size, section.flights.size),
                         formatKm(section.totalKm),
@@ -113,6 +117,7 @@ fun HomeContent(
                     flight = f,
                     meta = listOfNotNull("${f.airlineName} ${f.flightCode}", f.aircraft).joinToString(" · "),
                     shape = Shapes.segmented(i, section.flights.size),
+                    onClick = { onOpenFlight(f.id) },
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(top = if (i == 0) 0.dp else 2.dp)
@@ -188,17 +193,6 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = MaterialTheme.typography.titleSmall, color = fg)
-    }
-}
-
-@Composable
-private fun SectionHeader(title: String, meta: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-        Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

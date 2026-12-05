@@ -2,6 +2,7 @@ package app.flyrecorder.ui.home
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,7 @@ fun formatKm(km: Int): String = NumberFormat.getIntegerInstance().format(km)
 
 /** Hero card for the next upcoming flight (Figma FlightCard/Upcoming). */
 @Composable
-fun UpcomingFlightCard(flight: FlightItem, modifier: Modifier = Modifier) {
+fun UpcomingFlightCard(flight: FlightItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val numeric = FlyTheme.numeric
     Column(
@@ -57,6 +58,7 @@ fun UpcomingFlightCard(flight: FlightItem, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(Shapes.Card)
             .background(c.surfaceContainerLow)
+            .clickable(onClick = onClick)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -163,13 +165,14 @@ private fun InfoTile(label: String, value: String?, modifier: Modifier = Modifie
 
 /** Compact flight row (Figma FlightRow/History). [shape] comes from the segmented-list position. */
 @Composable
-fun FlightRow(flight: FlightItem, meta: String, shape: Shape, modifier: Modifier = Modifier) {
+fun FlightRow(flight: FlightItem, meta: String, shape: Shape, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(c.surfaceContainer)
+            .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
