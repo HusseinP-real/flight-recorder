@@ -110,6 +110,13 @@
     <string name="error_same_airport">From and To can\'t be the same airport.</string>
     <string name="continue_">Continue</string>
     <string name="save_flight">Save flight</string>
+    <string name="save_changes">Save changes</string>
+    <string name="edit_flight">Edit flight</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_flight_title">Delete %1$s?</string>
+    <string name="delete_flight_body">%1$s → %2$s on %3$s will be removed from your logbook. This can\'t be undone.</string>
     <string name="cabin_premium_short">Premium</string>
     <string name="field_notes">Notes</string>
     <string name="notes_placeholder">Add a note (optional)</string>

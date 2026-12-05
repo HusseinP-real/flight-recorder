@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.flyrecorder.FlyApplication
 import app.flyrecorder.data.Airports
+import app.flyrecorder.data.FlightEntity
 import app.flyrecorder.data.FlightRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.channels.Channel
@@ -33,13 +35,30 @@ data class AddFlightUiState(
     /** Show validation errors only after the user tried to continue. */
     val showErrors: Boolean = false,
     val saving: Boolean = false,
+    /** Editing a stored flight: starts on the route step, and Back from there closes. */
+    val editing: Boolean = false,
+    /** False while an edited flight is still being read from the database. */
+    val loaded: Boolean = true,
 )
 
 class AddFlightViewModel(
     private val repository: FlightRepository,
     private val clock: Clock,
+    private val editingId: Long? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(AddFlightUiState(draft = FlightDraft(date = today())))
+    private val _state = MutableStateFlow(
+        if (editingId == null) AddFlightUiState(draft = FlightDraft(date = today()))
+        else AddFlightUiState(step = AddStep.Manual, editing = true, loaded = false),
+    )
+    private var original: FlightEntity? = null
+
+    init {
+        if (editingId != null) viewModelScope.launch {
+            val flight = repository.flight(editingId).first() ?: return@launch
+            original = flight
+            _state.update { it.copy(draft = flight.toDraft { code -> Airports[code] }, loaded = true) }
+        }
+    }
     /** Kept synchronous so text fields never see a stale value (async state drops keystrokes). */
     val state: StateFlow<AddFlightUiState> = _state.asStateFlow()
 
@@ -78,7 +97,7 @@ class AddFlightViewModel(
     /** Returns false when there is no earlier step (the caller should close the screen). */
     fun back(): Boolean {
         val step = _state.value.step
-        if (step == AddStep.Search) return false
+        if (step == AddStep.Search || (step == AddStep.Manual && _state.value.editing)) return false
         goTo(if (step == AddStep.Details) AddStep.Manual else AddStep.Search)
         return true
     }
@@ -86,13 +105,16 @@ class AddFlightViewModel(
     fun save() {
         val current = _state.value
         if (current.saving) return
-        val entity = current.draft.toEntity(clock.instant()) ?: run {
-            _state.update { it.copy(step = AddStep.Manual, showErrors = true) }
-            return
-        }
+        val original = original
+        if (current.editing && original == null) return
+        val entity = (if (original != null) current.draft.applyTo(original, clock.instant()) else current.draft.toEntity(clock.instant()))
+            ?: run {
+                _state.update { it.copy(step = AddStep.Manual, showErrors = true) }
+                return
+            }
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
-            val id = repository.add(entity)
+            val id = if (original != null) entity.id.also { repository.update(entity) } else repository.add(entity)
             _saved.send(id)
         }
     }
@@ -102,6 +124,13 @@ class AddFlightViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as FlyApplication).container
                 AddFlightViewModel(container.flights, container.clock)
+            }
+        }
+
+        fun editFactory(id: Long) = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as FlyApplication).container
+                AddFlightViewModel(container.flights, container.clock, editingId = id)
             }
         }
     }

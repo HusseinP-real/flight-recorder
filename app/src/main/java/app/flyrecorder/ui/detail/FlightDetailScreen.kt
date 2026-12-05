@@ -27,19 +27,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
 import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventSeat
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,17 +88,33 @@ private val SoftBurstShape = PolygonShape(
 @Composable
 fun FlightDetailScreen(
     onBack: () -> Unit,
+    onEdit: (Long) -> Unit,
     viewModel: FlightDetailViewModel = viewModel(factory = FlightDetailViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val flight = state.flight
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(viewModel) { viewModel.deleted.collect { onBack() } }
+    if (confirmDelete && flight != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_flight_title, flight.flightCode)) },
+            text = { Text(stringResource(R.string.delete_flight_body, flight.fromIata, flight.toIata, flight.dateLabel)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; viewModel.delete() }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .statusBarsPadding(),
     ) {
-        TopBar(flight, onBack)
+        TopBar(flight, onBack, onEdit = { flight?.let { onEdit(it.id) } }, onDelete = { confirmDelete = true })
         when {
             state.loading -> Unit
             flight == null -> Text(
@@ -107,7 +131,7 @@ fun FlightDetailScreen(
 }
 
 @Composable
-private fun TopBar(flight: FlightDetail?, onBack: () -> Unit) {
+private fun TopBar(flight: FlightDetail?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     val shareText = flight?.let { shareText(it) }
     Row(
@@ -127,6 +151,10 @@ private fun TopBar(flight: FlightDetail?, onBack: () -> Unit) {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText)
                 context.startActivity(Intent.createChooser(send, null))
             }
+        }
+        if (flight != null) {
+            RoundButton(Icons.Rounded.Edit, stringResource(R.string.edit), onEdit)
+            RoundButton(Icons.Rounded.DeleteOutline, stringResource(R.string.delete), onDelete)
         }
     }
 }

@@ -46,6 +46,9 @@ import app.flyrecorder.ui.components.NavItem
 import app.flyrecorder.ui.detail.FlightDetailScreen
 import app.flyrecorder.ui.home.HomeScreen
 import app.flyrecorder.ui.add.AddFlightScreen
+import app.flyrecorder.ui.add.AddFlightViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.toRoute
 import app.flyrecorder.ui.importer.ImportScreen
 import app.flyrecorder.ui.screens.MapScreen
 import app.flyrecorder.ui.screens.SettingsScreen
@@ -59,6 +62,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data object ImportFlightyRoute
 @Serializable data class FlightDetailRoute(val id: Long)
+@Serializable data class EditFlightRoute(val id: Long)
 
 private val tabRoutes = listOf(FlightsRoute, StatsRoute, MapRoute)
 
@@ -82,7 +86,17 @@ fun AppRoot() {
                     onOpenFlight = { id -> nav.navigate(FlightDetailRoute(id)) },
                 )
             }
-            composable<FlightDetailRoute> { FlightDetailScreen(onBack = { nav.popBackStack() }) }
+            composable<FlightDetailRoute> {
+                FlightDetailScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(EditFlightRoute(id)) })
+            }
+            composable<EditFlightRoute> { entry ->
+                val id = entry.toRoute<EditFlightRoute>().id
+                AddFlightScreen(
+                    onClose = { nav.popBackStack() },
+                    onSaved = { nav.popBackStack() },
+                    viewModel = viewModel(factory = AddFlightViewModel.editFactory(id)),
+                )
+            }
             composable<StatsRoute> { StatsScreen() }
             composable<MapRoute> { MapScreen() }
             composable<AddFlightRoute> {

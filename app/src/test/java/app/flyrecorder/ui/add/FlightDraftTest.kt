@@ -107,4 +107,32 @@ class FlightDraftTest {
         assertTrue(filled.routeComplete())
         assertTrue(routeSuggestions("ZZ9", history, { Airports[it] }).isEmpty())
     }
+
+    @Test fun editRoundTripKeepsHiddenFieldsAndDropsStaleActuals() {
+        val stored = draft("SYD", "MEL", "2026-11-03", "06:00", "07:35").copy(seat = "12a").toEntity(now)!!.copy(
+            id = 7, gate = "5", aircraft = "Boeing 737-800", bookingRef = "ABC123",
+            departureActual = Instant.parse("2026-11-02T19:10:00Z"),
+        )
+        val draft = stored.toDraft { Airports[it] }
+        assertEquals(LocalDate.parse("2026-11-03"), draft.date)
+        assertEquals(LocalTime.parse("06:00"), draft.departure)
+        assertEquals("12A", draft.seat)
+
+        // Only the seat changed: everything else, including the actual time, stays.
+        val sameTimes = draft.copy(seat = "14C").applyTo(stored, now)!!
+        assertEquals(stored.copy(seat = "14C"), sameTimes)
+
+        // New departure time: the old actual time no longer applies.
+        val moved = draft.copy(departure = LocalTime.parse("07:00"), arrival = LocalTime.parse("08:35")).applyTo(stored, now)!!
+        assertEquals(7L, moved.id)
+        assertEquals("5", moved.gate)
+        assertEquals("ABC123", moved.bookingRef)
+        assertNull(moved.departureActual)
+        assertEquals(Instant.parse("2026-11-02T20:00:00Z"), moved.departureScheduled)
+    }
+
+    @Test fun editKeepsCancelledStatus() {
+        val stored = draft("SYD", "MEL", "2026-11-03", "06:00", "07:35").toEntity(now)!!.copy(status = FlightStatus.Cancelled)
+        assertEquals(FlightStatus.Cancelled, stored.toDraft { Airports[it] }.applyTo(stored, now)!!.status)
+    }
 }

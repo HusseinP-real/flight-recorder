@@ -14,7 +14,11 @@ import app.flyrecorder.ui.FlightDetailRoute
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import java.time.Clock
@@ -22,14 +26,25 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class FlightDetailViewModel(
-    flightId: Long,
-    repository: FlightRepository,
+    private val flightId: Long,
+    private val repository: FlightRepository,
     clock: Clock,
     formats: DetailFormats,
 ) : ViewModel() {
     val state: StateFlow<DetailUiState> = combine(repository.flight(flightId), repository.flights) { flight, all ->
         buildDetailState(flight, all, clock.instant(), clock.zone, formats)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
+
+    private val _deleted = Channel<Unit>(Channel.CONFLATED)
+    /** Emits once the flight is gone, so the screen can close. */
+    val deleted = _deleted.receiveAsFlow()
+
+    fun delete() {
+        viewModelScope.launch {
+            repository.flight(flightId).first()?.let { repository.delete(it) }
+            _deleted.send(Unit)
+        }
+    }
 
     companion object {
         fun formats(locale: Locale = Locale.getDefault()): DetailFormats {

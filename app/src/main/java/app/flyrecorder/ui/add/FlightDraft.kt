@@ -163,3 +163,50 @@ fun FlightDraft.apply(s: RouteSuggestion): FlightDraft = copy(
     departure = s.departure,
     arrival = s.arrival,
 )
+
+/** The editable part of a stored flight, for Edit flight. Times are local to each airport. */
+fun FlightEntity.toDraft(airports: (String) -> Airport?): FlightDraft {
+    val from = airports(fromIata)
+    val to = airports(toIata)
+    val dep = from?.let { departureScheduled.atZone(it.zone) }
+    return FlightDraft(
+        flightNumber = flightCode,
+        date = dep?.toLocalDate(),
+        from = from,
+        to = to,
+        departure = dep?.toLocalTime(),
+        arrival = to?.let { arrivalScheduled.atZone(it.zone).toLocalTime() },
+        seat = seat.orEmpty(),
+        cabin = cabin ?: Cabin.Economy,
+        purpose = purpose ?: TripPurpose.Leisure,
+        notes = notes.orEmpty(),
+    )
+}
+
+/**
+ * Applies an edited draft to the stored flight. Fields the form doesn't show (terminals, gate,
+ * aircraft, booking ref…) are kept. Actual times are dropped if the schedule moved, since they
+ * belonged to the old one; a cancelled flight stays cancelled.
+ */
+fun FlightDraft.applyTo(original: FlightEntity, now: Instant): FlightEntity? {
+    val fresh = toEntity(now) ?: return null
+    val moved = fresh.departureScheduled != original.departureScheduled ||
+        fresh.arrivalScheduled != original.arrivalScheduled ||
+        fresh.fromIata != original.fromIata || fresh.toIata != original.toIata
+    return original.copy(
+        airlineIata = fresh.airlineIata,
+        flightNumber = fresh.flightNumber,
+        fromIata = fresh.fromIata,
+        toIata = fresh.toIata,
+        departureScheduled = fresh.departureScheduled,
+        arrivalScheduled = fresh.arrivalScheduled,
+        departureActual = original.departureActual.takeUnless { moved },
+        arrivalActual = original.arrivalActual.takeUnless { moved },
+        distanceKm = fresh.distanceKm,
+        seat = fresh.seat,
+        cabin = fresh.cabin,
+        purpose = fresh.purpose,
+        notes = fresh.notes,
+        status = if (original.status == FlightStatus.Cancelled) FlightStatus.Cancelled else fresh.status,
+    )
+}

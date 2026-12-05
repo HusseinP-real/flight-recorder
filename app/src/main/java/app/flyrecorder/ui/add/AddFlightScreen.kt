@@ -115,12 +115,15 @@ fun AddFlightScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.saved.collect(onSaved) }
-    BackHandler(enabled = state.step != AddStep.Search) { viewModel.back() }
+    BackHandler { if (!viewModel.back()) onClose() }
 
-    val title = when (state.step) {
+    val title = when {
+        state.editing -> R.string.edit_flight
+        else -> when (state.step) {
         AddStep.Search -> R.string.add_flight
         AddStep.Manual -> R.string.add_manually
         AddStep.Details -> R.string.flight_details
+        }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(
@@ -128,7 +131,7 @@ fun AddFlightScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val isFirst = state.step == AddStep.Search
+            val isFirst = state.step == AddStep.Search || (state.editing && state.step == AddStep.Manual)
             FilledTonalIconButton(
                 onClick = { if (!viewModel.back()) onClose() },
                 modifier = Modifier.size(44.dp),
@@ -144,6 +147,7 @@ fun AddFlightScreen(
             }
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         }
+        if (!state.loaded) return@Column
         when (state.step) {
             AddStep.Search -> {
                 val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
@@ -563,7 +567,7 @@ private fun ColumnScope.DetailsStep(
     val formats = remember { HomeViewModel.formats() }
     val preview = remember(draft) { draft.toEntity(Instant.now())?.toItem(formats) }
     StepBody(bottom = {
-        PrimaryButton(stringResource(R.string.save_flight), onClick = onSave, icon = Icons.Rounded.Check, enabled = !state.saving)
+        PrimaryButton(stringResource(if (state.editing) R.string.save_changes else R.string.save_flight), onClick = onSave, icon = Icons.Rounded.Check, enabled = !state.saving)
     }) {
         if (preview != null) UpcomingFlightCard(preview, onClick = null)
 
