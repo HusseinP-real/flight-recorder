@@ -10,3 +10,4 @@
 .externalNativeBuild/
 .cxx/
 node_modules/
+/dist/

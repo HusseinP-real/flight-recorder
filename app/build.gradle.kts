@@ -21,6 +21,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            // Sideloaded test builds for now: signed with the local debug key.
+            // TODO: dedicated release keystore before any store or wider distribution.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
