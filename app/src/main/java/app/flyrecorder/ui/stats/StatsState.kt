@@ -59,11 +59,22 @@ private fun <T> List<T>.rank(limit: Int, key: (T) -> String?): List<Ranked> =
         .take(limit)
         .map { Ranked(it.key, it.value) }
 
+data class YearSelection(val years: List<StatsYear>, val active: StatsYear, val flights: List<FlightEntity>)
+
 /**
- * Stats over flown flights. [selected] picks a year (local departure year at the origin
- * airport); a year with no flights falls back to the newest year. Chips list years newest
- * first, then All time.
+ * Flown flights for the chosen year chip (local departure year at the origin airport). Chips list
+ * years newest first, then All time; no choice yet, or a year with nothing flown, means the newest year.
+ * Shared by Stats and Map.
  */
+fun selectFlown(all: List<FlightEntity>, selected: StatsYear?, now: Instant, airports: (String) -> Airport?): YearSelection {
+    val flown = all.filter { it.isFlown(now) }
+    fun FlightEntity.year() = departureScheduled.atZone(airports(fromIata)?.zone ?: ZoneOffset.UTC).year
+    val years = flown.map { it.year() }.distinct().sortedDescending().map { StatsYear(it) } + StatsYear(null)
+    val active = if (selected != null && selected in years) selected else years.first()
+    return YearSelection(years, active, if (active.year == null) flown else flown.filter { it.year() == active.year })
+}
+
+/** Stats over flown flights for the chosen year (see [selectFlown]). */
 fun buildStatsState(
     all: List<FlightEntity>,
     selected: StatsYear?,
@@ -71,15 +82,7 @@ fun buildStatsState(
     airports: (String) -> Airport?,
     limit: Int = 4,
 ): StatsUiState {
-    val flown = all.filter { it.isFlown(now) }
-    fun FlightEntity.year() = departureScheduled.atZone(airports(fromIata)?.zone ?: ZoneOffset.UTC).year
-
-    val years = flown.map { it.year() }.distinct().sortedDescending().map { StatsYear(it) } + StatsYear(null)
-    val active = when {
-        selected != null && selected in years -> selected
-        else -> years.first()
-    }
-    val flights = if (active.year == null) flown else flown.filter { it.year() == active.year }
+    val (years, active, flights) = selectFlown(all, selected, now, airports)
 
     val km = flights.sumOf { it.distanceKm.toLong() }
     val airportCodes = flights.flatMap { listOf(it.fromIata, it.toIata) }

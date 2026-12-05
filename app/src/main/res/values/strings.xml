@@ -182,4 +182,16 @@
     <string name="stats_longest">Longest</string>
     <string name="stats_shortest">Shortest</string>
     <string name="stats_empty">Your stats show up here once a logged flight has landed.</string>
+    <!-- Map -->
+    <string name="map_routes">Routes</string>
+    <string name="map_km">km</string>
+    <string name="map_zoom_in">Zoom in</string>
+    <string name="map_zoom_out">Zoom out</string>
+    <string name="map_recenter">Show all</string>
+    <string name="map_empty">Flown routes appear on the map once a logged flight has landed.</string>
+    <string name="map_country_meta">%1$s · %2$s</string>
+    <plurals name="airport_count">
+        <item quantity="one">%d airport</item>
+        <item quantity="other">%d airports</item>
+    </plurals>
 </resources>

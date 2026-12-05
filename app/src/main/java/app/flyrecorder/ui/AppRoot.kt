@@ -50,7 +50,7 @@ import app.flyrecorder.ui.add.AddFlightViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.toRoute
 import app.flyrecorder.ui.importer.ImportScreen
-import app.flyrecorder.ui.screens.MapScreen
+import app.flyrecorder.ui.map.MapScreen
 import app.flyrecorder.ui.screens.SettingsScreen
 import app.flyrecorder.ui.stats.StatsScreen
 import kotlinx.serialization.Serializable

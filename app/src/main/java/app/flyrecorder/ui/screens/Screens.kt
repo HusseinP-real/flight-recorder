@@ -81,25 +81,6 @@ private fun RoundIconButton(icon: ImageVector, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlaceholderCard(text: String) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(Shapes.Card)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-fun MapScreen() = Page(stringResource(R.string.nav_map)) {
-    PlaceholderCard(stringResource(R.string.coming_soon))
-}
-
-@Composable
 fun SettingsScreen(onBack: () -> Unit, onImportFlighty: () -> Unit) = Page(
     title = stringResource(R.string.settings),
     leading = Icons.AutoMirrored.Rounded.ArrowBack to onBack,

@@ -1,0 +1,351 @@
+package app.flyrecorder.ui.map
+
+import android.icu.text.CompactDecimalFormat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.flyrecorder.R
+import app.flyrecorder.data.LandMask
+import app.flyrecorder.ui.components.ChoiceChip
+import app.flyrecorder.ui.stats.StatsYear
+import app.flyrecorder.ui.theme.FlyTheme
+import app.flyrecorder.ui.theme.Shapes
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Height of the stats sheet at the bottom; the map fits routes into the space above it. */
+private val SheetHeight = 320.dp
+private val HeaderHeight = 132.dp
+
+@Composable
+fun MapScreen(viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory)) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val land by viewModel.land.collectAsStateWithLifecycle()
+    MapContent(state, land, viewModel::select)
+}
+
+@Composable
+fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
+        val density = LocalDensity.current
+        val projection = remember(state.centerLon) { MercatorProjection(state.centerLon) }
+        val world = remember(state.airports, projection) { state.airports.map { projection.project(it.position) } }
+        // The visible map area: below the header, above the sheet.
+        val area = with(density) {
+            val t = (top + HeaderHeight).toPx()
+            val b = constraints.maxHeight - SheetHeight.toPx()
+            Area(0f, t, constraints.maxWidth.toFloat(), b.coerceAtLeast(t + 1))
+        }
+        fun fit() = if (world.isEmpty()) {
+            Viewport(projection.project(LatLon(-25.0, 135.0)), area.width / 1.2)
+        } else {
+            fitViewport(world, area.width.toDouble(), area.height.toDouble(), with(density) { 48.dp.toPx().toDouble() }, minSpan = 0.25)
+        }
+        var viewport by remember(world, area) { mutableStateOf(fit()) }
+        fun zoom(factor: Double, focus: Offset = Offset(area.cx, area.cy)) {
+            val v = viewport
+            val newScale = (v.scale * factor).coerceIn(area.width / (2.2 * PI), area.width * 40.0)
+            val k = 1 / v.scale - 1 / newScale
+            viewport = Viewport(
+                WorldPoint(v.center.x + (focus.x - area.cx) * k, v.center.y - (focus.y - area.cy) * k),
+                newScale,
+            )
+        }
+
+        RouteCanvas(
+            state = state,
+            land = land,
+            projection = projection,
+            world = world,
+            viewport = viewport,
+            area = area,
+            modifier = Modifier.fillMaxSize().pointerInput(area) {
+                detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                    val v = viewport
+                    viewport = v.copy(center = WorldPoint(v.center.x - pan.x / v.scale, v.center.y + pan.y / v.scale))
+                    if (gestureZoom != 1f) zoom(gestureZoom.toDouble(), centroid)
+                }
+            },
+        )
+
+        // Header: title and year chips, on a scrim so dots don't run under the text.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(c.surface.copy(alpha = 0.92f))
+                .padding(top = top),
+        ) {
+            Text(
+                stringResource(R.string.nav_map),
+                style = MaterialTheme.typography.headlineLarge,
+                color = c.onSurface,
+                modifier = Modifier.padding(start = 20.dp, top = 12.dp),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(state.years, key = { it.year ?: 0 }) { y ->
+                    ChoiceChip(y.year?.toString() ?: stringResource(R.string.stats_all_time), y == state.selected, onClick = { onSelect(y) })
+                }
+            }
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = top + HeaderHeight + 16.dp, end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MapButton(Icons.Rounded.Add, R.string.map_zoom_in) { zoom(1.6) }
+            MapButton(Icons.Rounded.Remove, R.string.map_zoom_out) { zoom(1 / 1.6) }
+            MapButton(Icons.Rounded.CenterFocusStrong, R.string.map_recenter) { viewport = fit() }
+        }
+
+        StatsSheet(state, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+private data class Area(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width get() = right - left
+    val height get() = bottom - top
+    val cx get() = (left + right) / 2
+    val cy get() = (top + bottom) / 2
+}
+
+@Composable
+private fun RouteCanvas(
+    state: MapUiState,
+    land: LandMask?,
+    projection: MercatorProjection,
+    world: List<WorldPoint>,
+    viewport: Viewport,
+    area: Area,
+    modifier: Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(color = c.onPrimaryContainer)
+    val routePaths = remember(state.routes, projection) { state.routes.map { r -> r.path.map(projection::project) } }
+    Canvas(modifier) {
+        val s = viewport.scale
+        fun screen(w: WorldPoint) = Offset(((w.x - viewport.center.x) * s + area.cx).toFloat(), ((viewport.center.y - w.y) * s + area.cy).toFloat())
+
+        // Dotted land on a grid anchored to the world, so dots travel with the map while panning.
+        if (land != null) {
+            val step = 7.dp.toPx()
+            val ws = step / s
+            val x0 = viewport.center.x - (area.cx) / s
+            val x1 = viewport.center.x + (size.width - area.cx) / s
+            val y0 = viewport.center.y - (size.height - area.cy) / s
+            val y1 = viewport.center.y + area.cy / s
+            val dots = ArrayList<Offset>(4096)
+            var gy = floor(y0 / ws) * ws
+            while (gy <= y1) {
+                var gx = floor(x0 / ws) * ws
+                while (gx <= x1) {
+                    if (abs(gx) <= PI) {
+                        val ll = projection.invert(WorldPoint(gx, gy))
+                        if (land.isLand(ll.lat, ll.lon)) dots += screen(WorldPoint(gx, gy))
+                    }
+                    gx += ws
+                }
+                gy += ws
+            }
+            drawPoints(dots, PointMode.Points, c.primary.copy(alpha = 0.28f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+        }
+
+        // Routes: thicker for routes flown more often.
+        state.routes.forEachIndexed { i, route ->
+            val pts = routePaths[i]
+            val path = Path()
+            var last: WorldPoint? = null
+            pts.forEach { w ->
+                val p = screen(w)
+                if (last == null || abs(w.x - last!!.x) > PI) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+                last = w
+            }
+            val width = (1.6f + 0.6f * min(route.flights, 5)).dp.toPx()
+            drawPath(path, c.primary, style = Stroke(width, cap = StrokeCap.Round))
+        }
+
+        // Airports, then labels for the busiest dozen.
+        state.airports.forEachIndexed { i, a ->
+            val p = screen(world[i])
+            val r = (3.5f + 1.2f * sqrt(min(a.visits, 16).toFloat())).dp.toPx()
+            drawCircle(c.surface, r + 1.5.dp.toPx(), p)
+            drawCircle(c.primary, r, p)
+        }
+        state.airports.take(12).forEachIndexed { i, a ->
+            val p = screen(world[i])
+            val text = measurer.measure(a.iata, labelStyle)
+            val pad = 6.dp.toPx()
+            val w = text.size.width + 2 * pad
+            val h = text.size.height + 2.dp.toPx()
+            // Right of the dot, or left of it when that would run off the screen.
+            val right = p.x + 10.dp.toPx()
+            val x = if (right + w > size.width - 4.dp.toPx()) p.x - 10.dp.toPx() - w else right
+            val origin = Offset(x, p.y - h / 2)
+            drawRoundRect(c.primaryContainer, origin, Size(w, h), CornerRadius(h / 2))
+            drawText(text, topLeft = Offset(origin.x + pad, origin.y + 1.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun MapButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) { Icon(icon, contentDescription = stringResource(label)) }
+}
+
+@Composable
+private fun StatsSheet(state: MapUiState, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .fillMaxWidth()
+            .height(SheetHeight)
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(c.surfaceContainerLow)
+            .padding(horizontal = 16.dp),
+    ) {
+        Box(
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)
+                .size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(c.outlineVariant),
+        )
+        if (!state.loading && state.airports.isEmpty()) {
+            Text(
+                stringResource(R.string.map_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 20.dp, start = 4.dp, end = 4.dp),
+            )
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp, start = 4.dp, end = 4.dp)) {
+            val compact = remember { CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT) }
+            SheetStat(state.airports.size.toString(), stringResource(R.string.stats_airports), Modifier.weight(1f))
+            SheetStat(state.countries.size.toString(), stringResource(R.string.stats_countries), Modifier.weight(1f))
+            SheetStat(state.routes.size.toString(), stringResource(R.string.map_routes), Modifier.weight(1f))
+            SheetStat(compact.format(state.km), stringResource(R.string.map_km), Modifier.weight(1f))
+        }
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            state.countries.forEachIndexed { i, row -> CountryItem(row, Shapes.segmented(i, state.countries.size)) }
+        }
+    }
+}
+
+@Composable
+private fun SheetStat(value: String, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(value, style = FlyTheme.numeric.medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+@Composable
+private fun CountryItem(row: CountryRow, shape: androidx.compose.ui.graphics.Shape) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(c.surfaceContainerHigh)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) { Text(row.countryCode, style = MaterialTheme.typography.titleSmall, color = c.onPrimaryContainer) }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(
+                Locale("", row.countryCode).displayCountry.ifEmpty { row.countryCode },
+                style = MaterialTheme.typography.titleMedium,
+                color = c.onSurface,
+            )
+            Text(
+                stringResource(
+                    R.string.map_country_meta,
+                    pluralStringResource(R.plurals.airport_count, row.airports, row.airports),
+                    pluralStringResource(R.plurals.flight_count, row.flights, row.flights),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+            )
+        }
+    }
+}
