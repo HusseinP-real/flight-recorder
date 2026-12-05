@@ -23,7 +23,24 @@ data class FlightDraft(
     val cabin: Cabin = Cabin.Economy,
     val purpose: TripPurpose = TripPurpose.Leisure,
     val notes: String = "",
-)
+    // "More details"
+    val departureTerminal: String = "",
+    val arrivalTerminal: String = "",
+    val gate: String = "",
+    val aircraft: String = "",
+    val registration: String = "",
+    val bookingRef: String = "",
+) {
+    /** Any of the optional "More details" fields is filled, so the section starts expanded. */
+    val hasMoreDetails: Boolean
+        get() = listOf(departureTerminal, arrivalTerminal, gate, aircraft, registration, bookingRef).any { it.isNotBlank() }
+}
+
+/** Trimmed, inner whitespace collapsed, null when empty. Codes (terminal, gate, rego, PNR) are upper-cased. */
+internal fun String.cleanField(code: Boolean = true): String? {
+    val t = trim().replace(Regex("\\s+"), " ")
+    return (if (code) t.uppercase() else t).ifEmpty { null }
+}
 
 enum class DraftError { FlightNumber, From, To, SameAirport, Date, Departure, Arrival }
 
@@ -93,7 +110,12 @@ fun FlightDraft.toEntity(now: Instant): FlightEntity? {
         departureScheduled = schedule.departure,
         arrivalScheduled = schedule.arrival,
         seat = seat.trim().uppercase().ifEmpty { null },
-        aircraft = null,
+        departureTerminal = departureTerminal.cleanField(),
+        arrivalTerminal = arrivalTerminal.cleanField(),
+        gate = gate.cleanField(),
+        aircraft = aircraft.cleanField(code = false),
+        registration = registration.cleanField(),
+        bookingRef = bookingRef.cleanField()?.replace(" ", ""),
         distanceKm = distanceKm()!!,
         status = if (schedule.arrival <= now) FlightStatus.Landed else FlightStatus.Scheduled,
         notes = notes.trim().ifEmpty { null },
@@ -180,12 +202,18 @@ fun FlightEntity.toDraft(airports: (String) -> Airport?): FlightDraft {
         cabin = cabin ?: Cabin.Economy,
         purpose = purpose ?: TripPurpose.Leisure,
         notes = notes.orEmpty(),
+        departureTerminal = departureTerminal.orEmpty(),
+        arrivalTerminal = arrivalTerminal.orEmpty(),
+        gate = gate.orEmpty(),
+        aircraft = aircraft.orEmpty(),
+        registration = registration.orEmpty(),
+        bookingRef = bookingRef.orEmpty(),
     )
 }
 
 /**
- * Applies an edited draft to the stored flight. Fields the form doesn't show (terminals, gate,
- * aircraft, booking ref…) are kept. Actual times are dropped if the schedule moved, since they
+ * Applies an edited draft to the stored flight. Fields the form doesn't show (baggage belt,
+ * created time…) are kept. Actual times are dropped if the schedule moved, since they
  * belonged to the old one; a cancelled flight stays cancelled.
  */
 fun FlightDraft.applyTo(original: FlightEntity, now: Instant): FlightEntity? {
@@ -207,6 +235,12 @@ fun FlightDraft.applyTo(original: FlightEntity, now: Instant): FlightEntity? {
         cabin = fresh.cabin,
         purpose = fresh.purpose,
         notes = fresh.notes,
+        departureTerminal = fresh.departureTerminal,
+        arrivalTerminal = fresh.arrivalTerminal,
+        gate = fresh.gate,
+        aircraft = fresh.aircraft,
+        registration = fresh.registration,
+        bookingRef = fresh.bookingRef,
         status = if (original.status == FlightStatus.Cancelled) FlightStatus.Cancelled else fresh.status,
     )
 }

@@ -120,6 +120,11 @@
     <string name="cabin_premium_short">Premium</string>
     <string name="field_notes">Notes</string>
     <string name="notes_placeholder">Add a note (optional)</string>
+    <string name="more_details">More details</string>
+    <string name="more_details_hint">Terminals, gate, aircraft, booking ref</string>
+    <string name="field_dep_terminal">Dep. terminal</string>
+    <string name="field_arr_terminal">Arr. terminal</string>
+    <string name="field_aircraft">Aircraft type</string>
     <!-- Import -->
     <string name="data_section">Data</string>
     <string name="import_flighty">Import from Flighty</string>

@@ -135,4 +135,40 @@ class FlightDraftTest {
         val stored = draft("SYD", "MEL", "2026-11-03", "06:00", "07:35").toEntity(now)!!.copy(status = FlightStatus.Cancelled)
         assertEquals(FlightStatus.Cancelled, stored.toDraft { Airports[it] }.applyTo(stored, now)!!.status)
     }
+
+    @Test fun moreDetailsAreNormalisedOnSave() {
+        val e = draft("SYD", "MEL", "2026-12-18", "06:00", "07:35").copy(
+            departureTerminal = " t3 ", arrivalTerminal = "", gate = "12b",
+            aircraft = "  Airbus   A330-300 ", registration = "vh-ebl", bookingRef = "ab c12 3",
+        ).toEntity(now)!!
+        assertEquals("T3", e.departureTerminal)
+        assertNull(e.arrivalTerminal)
+        assertEquals("12B", e.gate)
+        assertEquals("Airbus A330-300", e.aircraft)
+        assertEquals("VH-EBL", e.registration)
+        assertEquals("ABC123", e.bookingRef)
+    }
+
+    @Test fun editWritesAndClearsMoreDetails() {
+        val stored = draft("SYD", "MEL", "2026-11-03", "06:00", "07:35").toEntity(now)!!.copy(
+            id = 3, gate = "5", registration = "VH-VXA", baggageBelt = "4",
+        )
+        val draft = stored.toDraft { Airports[it] }
+        assertEquals("VH-VXA", draft.registration)
+        assertTrue(draft.hasMoreDetails)
+
+        val edited = draft.copy(gate = "", aircraft = "Boeing 737-800", departureTerminal = "3").applyTo(stored, now)!!
+        assertNull(edited.gate)
+        assertEquals("Boeing 737-800", edited.aircraft)
+        assertEquals("3", edited.departureTerminal)
+        assertEquals("VH-VXA", edited.registration)
+        // Not on the form: kept.
+        assertEquals("4", edited.baggageBelt)
+        assertEquals(stored.createdAt, edited.createdAt)
+    }
+
+    @Test fun emptyDraftHasNoMoreDetails() {
+        assertTrue(!FlightDraft().hasMoreDetails)
+        assertTrue(!FlightDraft(gate = "  ").hasMoreDetails)
+    }
 }

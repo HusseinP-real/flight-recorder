@@ -3,6 +3,8 @@
 package app.flyrecorder.ui.add
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.FlightLand
 import androidx.compose.material.icons.rounded.FlightTakeoff
@@ -67,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -627,6 +631,97 @@ private fun ColumnScope.DetailsStep(
             singleLine = false,
             clearable = false,
         )
+
+        MoreDetails(draft, edit)
+    }
+}
+
+/** Optional fields, collapsed unless the flight already has some of them. */
+@Composable
+private fun MoreDetails(draft: FlightDraft, edit: ((FlightDraft) -> FlightDraft) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(draft.hasMoreDetails) }
+    val c = MaterialTheme.colorScheme
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "moreChevron")
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button) { expanded = !expanded }
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.more_details), style = MaterialTheme.typography.titleSmall, color = c.onSurface)
+            if (!expanded) Text(stringResource(R.string.more_details_hint), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+        Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.rotate(rotation))
+    }
+    AnimatedVisibility(expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val code = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlyTextField(
+                    value = draft.departureTerminal,
+                    onValueChange = { v -> edit { it.copy(departureTerminal = v.take(4)) } },
+                    label = stringResource(R.string.field_dep_terminal),
+                    placeholder = "T1",
+                    allCaps = true,
+                    clearable = false,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = code,
+                )
+                FlyTextField(
+                    value = draft.arrivalTerminal,
+                    onValueChange = { v -> edit { it.copy(arrivalTerminal = v.take(4)) } },
+                    label = stringResource(R.string.field_arr_terminal),
+                    placeholder = "T3",
+                    allCaps = true,
+                    clearable = false,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = code,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlyTextField(
+                    value = draft.gate,
+                    onValueChange = { v -> edit { it.copy(gate = v.take(5)) } },
+                    label = stringResource(R.string.tile_gate),
+                    placeholder = "24",
+                    allCaps = true,
+                    clearable = false,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = code,
+                )
+                FlyTextField(
+                    value = draft.bookingRef,
+                    onValueChange = { v -> edit { it.copy(bookingRef = v.take(8)) } },
+                    label = stringResource(R.string.row_booking_ref),
+                    placeholder = "ABC123",
+                    allCaps = true,
+                    clearable = false,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = code,
+                )
+            }
+            FlyTextField(
+                value = draft.aircraft,
+                onValueChange = { v -> edit { it.copy(aircraft = v.take(40)) } },
+                label = stringResource(R.string.field_aircraft),
+                icon = Icons.Rounded.Flight,
+                placeholder = "Boeing 737-800",
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            )
+            FlyTextField(
+                value = draft.registration,
+                onValueChange = { v -> edit { it.copy(registration = v.take(10)) } },
+                label = stringResource(R.string.row_registration),
+                icon = Icons.Rounded.Tag,
+                placeholder = "VH-VXA",
+                allCaps = true,
+                keyboardOptions = code.copy(imeAction = ImeAction.Done),
+            )
+        }
     }
 }
 
