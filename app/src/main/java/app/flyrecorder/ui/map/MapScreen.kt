@@ -58,6 +58,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
@@ -76,8 +93,11 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Height of the stats sheet at the bottom; the map fits routes into the space above it. */
-private val SheetHeight = 320.dp
+/** Height of the stats sheet when collapsed; the map fits routes into the space above it. */
+private val SheetPeek = 250.dp
+
+/** The expanded sheet covers this share of the screen, leaving the top of the map visible. */
+private const val SheetExpandedFraction = 0.68f
 private val HeaderHeight = 132.dp
 
 @Composable
@@ -98,7 +118,7 @@ fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit
         // The visible map area: below the header, above the sheet.
         val area = with(density) {
             val t = (top + HeaderHeight).toPx()
-            val b = constraints.maxHeight - SheetHeight.toPx()
+            val b = constraints.maxHeight - SheetPeek.toPx()
             Area(0f, t, constraints.maxWidth.toFloat(), b.coerceAtLeast(t + 1))
         }
         fun clamped(v: Viewport) = clampViewport(v, area.width.toDouble(), area.height.toDouble())
@@ -128,7 +148,9 @@ fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit
             world = world,
             viewport = viewport,
             area = area,
-            modifier = Modifier.fillMaxSize().pointerInput(area) {
+            // Same keys as the viewport state: a new year makes a new state, and the gesture
+            // handler must restart to move that one, not the one it captured before.
+            modifier = Modifier.fillMaxSize().pointerInput(world, area) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
                     val v = viewport
                     viewport = clamped(v.copy(center = WorldPoint(v.center.x - pan.x / v.scale, v.center.y + pan.y / v.scale)))
@@ -171,7 +193,11 @@ fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit
             MapButton(Icons.Rounded.CenterFocusStrong, R.string.map_recenter) { viewport = fit() }
         }
 
-        StatsSheet(state, Modifier.align(Alignment.BottomCenter))
+        StatsSheet(
+            state,
+            expandedHeight = with(density) { (constraints.maxHeight * SheetExpandedFraction).toDp() }.coerceAtLeast(SheetPeek),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -275,20 +301,73 @@ private fun MapButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatsSheet(state: MapUiState, modifier: Modifier) {
+private fun StatsSheet(state: MapUiState, expandedHeight: Dp, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    // How far the sheet is pushed down from fully expanded: 0 = expanded, [collapsed] = peeking.
+    val collapsed = with(density) { (expandedHeight - SheetPeek).toPx() }.coerceAtLeast(0f)
+    val offset = remember { Animatable(Float.MAX_VALUE) }
+    LaunchedEffect(collapsed) {
+        offset.updateBounds(0f, collapsed)
+        if (offset.value > collapsed) offset.snapTo(collapsed)
+    }
+    val settle: (Float) -> Unit = { velocity ->
+        scope.launch {
+            val target = sheetTarget(offset.value, velocity, collapsed, with(density) { 600.dp.toPx() })
+            offset.animateTo(target, initialVelocity = velocity)
+        }
+    }
+    // The list scrolls only once the sheet is fully up; dragging down at the top of the list pulls the sheet down.
+    val nested = remember(collapsed) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0 || offset.value <= 0f) return Offset.Zero
+                val used = (offset.value + available.y).coerceAtLeast(0f) - offset.value
+                scope.launch { offset.snapTo(offset.value + used) }
+                return Offset(0f, used)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0 || source != NestedScrollSource.UserInput) return Offset.Zero
+                val used = (offset.value + available.y).coerceAtMost(collapsed) - offset.value
+                scope.launch { offset.snapTo(offset.value + used) }
+                return Offset(0f, used)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (offset.value <= 0f || offset.value >= collapsed) return Velocity.Zero
+                settle(available.y)
+                return available
+            }
+        }
+    }
     Column(
         modifier
             .fillMaxWidth()
-            .height(SheetHeight)
+            .height(expandedHeight)
+            .offset { IntOffset(0, offset.value.coerceIn(0f, collapsed).roundToInt()) }
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(c.surfaceContainerLow)
+            .nestedScroll(nested)
+            .draggable(
+                state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, collapsed)) } },
+                orientation = Orientation.Vertical,
+                onDragStopped = { velocity -> settle(velocity) },
+            )
             .padding(horizontal = 16.dp),
     ) {
         Box(
-            Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)
-                .size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(c.outlineVariant),
-        )
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.map_sheet_toggle)) {
+                    scope.launch { offset.animateTo(if (offset.value > collapsed / 2) 0f else collapsed) }
+                }
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+        ) {
+            Box(Modifier.size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(c.outlineVariant))
+        }
         if (!state.loading && state.airports.isEmpty()) {
             Text(
                 stringResource(R.string.map_empty),
@@ -298,7 +377,7 @@ private fun StatsSheet(state: MapUiState, modifier: Modifier) {
             )
             return@Column
         }
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp, start = 4.dp, end = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp, start = 4.dp, end = 4.dp)) {
             val compact = remember { CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT) }
             SheetStat(state.airports.size.toString(), stringResource(R.string.stats_airports), Modifier.weight(1f))
             SheetStat(state.countries.size.toString(), stringResource(R.string.stats_countries), Modifier.weight(1f))

@@ -54,7 +54,7 @@ class HomeViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as FlyApplication).container
-                HomeViewModel(container.flights, container.clock, container.settings.prefs.map { it.clock }.distinctUntilChanged().map { formats(clock = it) })
+                HomeViewModel(container.flights, container.clock, container.settings.prefs.map { it.clock to it.language }.distinctUntilChanged().map { (clock, lang) -> formats(lang.locale(), clock) })
             }
         }
     }

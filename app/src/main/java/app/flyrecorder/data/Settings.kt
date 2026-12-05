@@ -11,10 +11,20 @@ import app.flyrecorder.ui.theme.ThemeSeed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToLong
+import java.util.Locale
 
 enum class DistanceUnit { Km, Mi }
 
 enum class ClockFormat { H24, H12 }
+
+/** App language. [System] follows the phone's language. */
+enum class AppLanguage(val tag: String?) {
+    System(null), English("en-AU"), Chinese("zh-CN");
+
+    /** The locale to format dates and numbers with. */
+    fun locale(): Locale = tag?.let(Locale::forLanguageTag)
+        ?: android.content.res.Resources.getSystem().configuration.locales[0]
+}
 
 /** User preferences from Settings. Defaults match an Australian English user. */
 data class UserPrefs(
@@ -22,6 +32,7 @@ data class UserPrefs(
     val darkMode: DarkMode = DarkMode.System,
     val distance: DistanceUnit = DistanceUnit.Km,
     val clock: ClockFormat = ClockFormat.H24,
+    val language: AppLanguage = AppLanguage.System,
 )
 
 const val KM_PER_MILE = 1.609344
@@ -54,6 +65,7 @@ class SettingsRepository(context: Context) {
         val dark = stringPreferencesKey("dark_mode")
         val distance = stringPreferencesKey("distance_unit")
         val clock = stringPreferencesKey("clock_format")
+        val language = stringPreferencesKey("language")
     }
 
     val prefs: Flow<UserPrefs> = store.data.map { p ->
@@ -63,6 +75,7 @@ class SettingsRepository(context: Context) {
             darkMode = enumOr(p[Keys.dark], d.darkMode),
             distance = enumOr(p[Keys.distance], d.distance),
             clock = enumOr(p[Keys.clock], d.clock),
+            language = enumOr(p[Keys.language], d.language),
         )
     }
 
@@ -70,4 +83,33 @@ class SettingsRepository(context: Context) {
     suspend fun setDarkMode(v: DarkMode) = store.edit { it[Keys.dark] = v.name }
     suspend fun setDistance(v: DistanceUnit) = store.edit { it[Keys.distance] = v.name }
     suspend fun setClock(v: ClockFormat) = store.edit { it[Keys.clock] = v.name }
+
+    suspend fun setLanguage(v: AppLanguage) {
+        // Mirrored to SharedPreferences: the activity needs it synchronously, before its first frame.
+        languagePrefs.edit().putString(LANGUAGE_KEY, v.name).commit()
+        store.edit { it[Keys.language] = v.name }
+    }
+
+    private val languagePrefs = context.applicationContext.getSharedPreferences(LANGUAGE_FILE, Context.MODE_PRIVATE)
+
+    companion object {
+        private const val LANGUAGE_FILE = "language"
+        private const val LANGUAGE_KEY = "language"
+
+        /** The stored language, read synchronously (for Activity.attachBaseContext). */
+        fun storedLanguage(context: Context): AppLanguage = enumOr(
+            context.getSharedPreferences(LANGUAGE_FILE, Context.MODE_PRIVATE).getString(LANGUAGE_KEY, null),
+            AppLanguage.System,
+        )
+
+        /** [base] with the stored language applied; unchanged when following the system. */
+        fun localized(base: Context): Context {
+            val tag = storedLanguage(base).tag ?: return base
+            val locale = Locale.forLanguageTag(tag)
+            Locale.setDefault(locale)
+            val config = android.content.res.Configuration(base.resources.configuration)
+            config.setLocale(locale)
+            return base.createConfigurationContext(config)
+        }
+    }
 }

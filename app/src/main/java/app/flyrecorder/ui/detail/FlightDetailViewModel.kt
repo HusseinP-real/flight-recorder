@@ -65,7 +65,7 @@ class FlightDetailViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as FlyApplication).container
                 val route = createSavedStateHandle().toRoute<FlightDetailRoute>()
-                FlightDetailViewModel(route.id, container.flights, container.clock, container.settings.prefs.map { it.clock }.distinctUntilChanged().map { formats(clock = it) })
+                FlightDetailViewModel(route.id, container.flights, container.clock, container.settings.prefs.map { it.clock to it.language }.distinctUntilChanged().map { (clock, lang) -> formats(lang.locale(), clock) })
             }
         }
     }

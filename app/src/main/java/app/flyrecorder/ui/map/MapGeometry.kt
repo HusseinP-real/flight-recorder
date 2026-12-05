@@ -122,3 +122,13 @@ fun clampViewport(v: Viewport, width: Double, height: Double): Viewport {
         scale,
     )
 }
+
+/**
+ * Where a bottom sheet settles after a drag: offset 0 is expanded, [collapsed] is peeking. A fling
+ * faster than [flingVelocity] (px/s, positive = down) goes its way; otherwise the nearer end wins.
+ */
+fun sheetTarget(offset: Float, velocity: Float, collapsed: Float, flingVelocity: Float): Float = when {
+    velocity > flingVelocity -> collapsed
+    velocity < -flingVelocity -> 0f
+    else -> if (offset > collapsed / 2) collapsed else 0f
+}

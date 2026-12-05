@@ -179,6 +179,7 @@
     <string name="stats_empty">记录的航班落地后，统计会显示在这里。</string>
     <!-- Map -->
     <string name="map_routes">航线</string>
+    <string name="map_sheet_toggle">展开或收起</string>
     <string name="map_zoom_in">放大</string>
     <string name="map_zoom_out">缩小</string>
     <string name="map_recenter">显示全部</string>
@@ -198,7 +199,9 @@
     <string name="dark_light">浅色</string>
     <string name="dark_dark">深色</string>
     <string name="dark_system">跟随系统</string>
-    <string name="settings_units">单位</string>
+    <string name="settings_units">单位与语言</string>
+    <string name="settings_language">语言</string>
+    <string name="language_system">跟随系统</string>
     <string name="settings_distance">距离</string>
     <string name="distance_km">公里</string>
     <string name="distance_mi">英里</string>
@@ -243,4 +246,16 @@
         <item quantity="other">已添加 %d 个示例航班</item>
     </plurals>
     <string name="samples_already_loaded">示例航班已在你的记录中</string>
+    <string name="lookup_find">查询 %1$s</string>
+    <string name="lookup_searching">正在查询…</string>
+    <string name="lookup_hint">我们会查询航线和时间，之后你可以再核对。</string>
+    <string name="lookup_choose_leg">这个航班有多段航程，选择哪一段？</string>
+    <string name="lookup_not_found">没有找到这个航班。点继续自己填写航线和时间。</string>
+    <string name="lookup_failed">航班查询暂时不可用。点继续自己填写航线和时间。</string>
+    <string name="flight_data_section">航班数据</string>
+    <string name="data_source">数据来源</string>
+    <string name="api_key">API 密钥</string>
+    <string name="api_key_connected">已连接</string>
+    <string name="api_key_missing">未设置</string>
+    <string name="lookup_choose_or_continue">都不对？点继续自己填写。</string>
 </resources>

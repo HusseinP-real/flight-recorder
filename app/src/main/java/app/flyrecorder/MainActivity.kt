@@ -1,6 +1,10 @@
 package app.flyrecorder
 
+import android.content.Context
 import android.os.Bundle
+import androidx.compose.runtime.LaunchedEffect
+import app.flyrecorder.data.AppLanguage
+import app.flyrecorder.data.SettingsRepository
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +21,14 @@ import app.flyrecorder.ui.LocalPrefs
 import app.flyrecorder.ui.theme.FlyRecorderTheme
 
 class MainActivity : ComponentActivity() {
+    /** The language this activity was created with; a different stored one recreates it. */
+    private var language = AppLanguage.System
+
+    override fun attachBaseContext(newBase: Context) {
+        language = SettingsRepository.storedLanguage(newBase)
+        super.attachBaseContext(SettingsRepository.localized(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -27,6 +39,13 @@ class MainActivity : ComponentActivity() {
             // Wait for the stored settings (a few ms) so the first frame already has the right theme.
             val prefs by settings.prefs.collectAsStateWithLifecycle(initialValue = null)
             val current = prefs ?: return@setContent
+            LaunchedEffect(current.language) {
+                if (current.language != language) {
+                    // Back to the phone's language: restore its default before rebuilding.
+                    if (current.language == AppLanguage.System) java.util.Locale.setDefault(current.language.locale())
+                    recreate()
+                }
+            }
             val dark = when (current.darkMode) {
                 DarkMode.Light -> false
                 DarkMode.Dark -> true

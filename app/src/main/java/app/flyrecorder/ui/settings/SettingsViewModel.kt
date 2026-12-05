@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.flyrecorder.FlyApplication
 import app.flyrecorder.data.Airports
 import app.flyrecorder.data.ClockFormat
+import app.flyrecorder.data.AppLanguage
 import app.flyrecorder.data.DistanceUnit
 import app.flyrecorder.data.FlightEntity
 import app.flyrecorder.data.FlightRepository
@@ -55,6 +56,7 @@ class SettingsViewModel(
     fun setDarkMode(v: DarkMode) = viewModelScope.launch { settings.setDarkMode(v) }
     fun setDistance(v: DistanceUnit) = viewModelScope.launch { settings.setDistance(v) }
     fun setClock(v: ClockFormat) = viewModelScope.launch { settings.setClock(v) }
+    fun setLanguage(v: AppLanguage) = viewModelScope.launch { settings.setLanguage(v) }
 
     private val _message = MutableStateFlow<BackupMessage?>(null)
     val message: StateFlow<BackupMessage?> = _message.asStateFlow()

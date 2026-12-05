@@ -72,6 +72,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.BuildConfig
 import app.flyrecorder.R
 import app.flyrecorder.data.ClockFormat
+import app.flyrecorder.data.AppLanguage
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Key
 import app.flyrecorder.data.DistanceUnit
 import app.flyrecorder.ui.LocalPrefs
 import app.flyrecorder.ui.components.ListRow
@@ -120,6 +125,14 @@ fun SettingsScreen(
     }
     val pending by viewModel.pending.collectAsState()
     var confirmSamples by rememberSaveable { mutableStateOf(false) }
+    var pickLanguage by rememberSaveable { mutableStateOf(false) }
+    if (pickLanguage) {
+        LanguageDialog(
+            current = prefs.language,
+            onPick = { pickLanguage = false; viewModel.setLanguage(it) },
+            onDismiss = { pickLanguage = false },
+        )
+    }
     if (confirmSamples) {
         AlertDialog(
             onDismissRequest = { confirmSamples = false },
@@ -192,8 +205,8 @@ fun SettingsScreen(
                 icon = Icons.Rounded.Straighten,
                 label = stringResource(R.string.settings_distance),
                 value = stringResource(if (prefs.distance == DistanceUnit.Km) R.string.distance_km else R.string.distance_mi),
-                shape = Shapes.segmented(0, 2),
-                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(0, 2)).clickable {
+                shape = Shapes.segmented(0, 3),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(0, 3)).clickable {
                     viewModel.setDistance(if (prefs.distance == DistanceUnit.Km) DistanceUnit.Mi else DistanceUnit.Km)
                 },
             )
@@ -201,10 +214,33 @@ fun SettingsScreen(
                 icon = Icons.Rounded.Schedule,
                 label = stringResource(R.string.settings_time_format),
                 value = stringResource(if (prefs.clock == ClockFormat.H24) R.string.clock_24 else R.string.clock_12),
-                shape = Shapes.segmented(1, 2),
-                modifier = Modifier.clip(Shapes.segmented(1, 2)).clickable {
+                shape = Shapes.segmented(1, 3),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 3)).clickable {
                     viewModel.setClock(if (prefs.clock == ClockFormat.H24) ClockFormat.H12 else ClockFormat.H24)
                 },
+            )
+            ListRow(
+                icon = Icons.Rounded.Translate,
+                label = stringResource(R.string.settings_language),
+                value = languageName(prefs.language),
+                shape = Shapes.segmented(2, 3),
+                modifier = Modifier.clip(Shapes.segmented(2, 3)).clickable { pickLanguage = true },
+            )
+
+            Header(R.string.flight_data_section)
+            ListRow(
+                icon = Icons.Rounded.Cloud,
+                label = stringResource(R.string.data_source),
+                value = "AviationStack",
+                shape = Shapes.segmented(0, 2),
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+            val connected = BuildConfig.AVIATIONSTACK_KEY.isNotBlank()
+            ListRow(
+                icon = Icons.Rounded.Key,
+                label = stringResource(R.string.api_key),
+                value = stringResource(if (connected) R.string.api_key_connected else R.string.api_key_missing),
+                shape = Shapes.segmented(1, 2),
             )
 
             Header(R.string.data_section)
@@ -269,6 +305,43 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+/** Each language is named in itself, so it's findable whatever the app is showing. */
+@Composable
+private fun languageName(l: AppLanguage): String = when (l) {
+    AppLanguage.System -> stringResource(R.string.language_system)
+    AppLanguage.English -> "English"
+    AppLanguage.Chinese -> "简体中文"
+}
+
+@Composable
+private fun LanguageDialog(current: AppLanguage, onPick: (AppLanguage) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Translate, contentDescription = null) },
+        title = { Text(stringResource(R.string.settings_language)) },
+        text = {
+            Column {
+                AppLanguage.entries.forEach { l ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(selected = l == current, role = Role.RadioButton) { onPick(l) }
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = l == current, onClick = null)
+                        Spacer(Modifier.size(12.dp))
+                        Text(languageName(l), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

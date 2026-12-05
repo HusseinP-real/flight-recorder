@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.FlightLand
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.automirrored.rounded.Notes
@@ -163,6 +164,9 @@ fun AddFlightScreen(
                     onSuggestion = viewModel::useSuggestion,
                     onContinue = viewModel::continueFromSearch,
                     onManual = { viewModel.goTo(AddStep.Manual) },
+                    lookup = state.lookup,
+                    lookupAvailable = viewModel.lookupAvailable,
+                    onLeg = viewModel::useLeg,
                 )
             }
             AddStep.Manual -> ManualStep(state, viewModel::edit, viewModel::continueFromManual)
@@ -198,6 +202,9 @@ private fun ColumnScope.SearchStep(
     onSuggestion: (RouteSuggestion) -> Unit,
     onContinue: () -> Unit,
     onManual: () -> Unit,
+    lookup: LookupUi,
+    lookupAvailable: Boolean,
+    onLeg: (Int) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -206,11 +213,18 @@ private fun ColumnScope.SearchStep(
     val c = MaterialTheme.colorScheme
     StepBody(
         bottom = {
+            val searching = lookup == LookupUi.Loading
+            val willLookUp = lookupAvailable && lookup == LookupUi.Idle
             PrimaryButton(
-                text = code?.let { stringResource(R.string.continue_with, it.airline + it.number) } ?: stringResource(R.string.continue_),
+                text = when {
+                    searching -> stringResource(R.string.lookup_searching)
+                    code == null -> stringResource(R.string.continue_)
+                    willLookUp -> stringResource(R.string.lookup_find, code.airline + code.number)
+                    else -> stringResource(R.string.continue_with, code.airline + code.number)
+                },
                 onClick = onContinue,
-                enabled = code != null,
-                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                enabled = code != null && !searching,
+                icon = if (willLookUp) Icons.Rounded.Search else Icons.AutoMirrored.Rounded.ArrowForward,
             )
         },
     ) {
@@ -261,7 +275,20 @@ private fun ColumnScope.SearchStep(
                 ),
             ) { Icon(Icons.Rounded.CalendarMonth, contentDescription = stringResource(R.string.pick_date)) }
         }
-        if (suggestions.isNotEmpty()) {
+        if (lookup is LookupUi.Choose) {
+            Text(
+                stringResource(R.string.lookup_choose_leg),
+                style = MaterialTheme.typography.labelLarge,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 16.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                lookup.legs.forEachIndexed { i, s ->
+                    SuggestionRow(s, Shapes.segmented(i, lookup.legs.size)) { onLeg(i) }
+                }
+            }
+        }
+        if (suggestions.isNotEmpty() && lookup !is LookupUi.Choose) {
             Text(
                 stringResource(if (draft.flightNumber.isBlank()) R.string.suggest_recent else R.string.suggest_past),
                 style = MaterialTheme.typography.labelLarge,
@@ -276,7 +303,16 @@ private fun ColumnScope.SearchStep(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            stringResource(if (code != null && suggestions.isEmpty()) R.string.lookup_unavailable_continue else R.string.lookup_unavailable),
+            stringResource(
+                when {
+                    lookup == LookupUi.NotFound -> R.string.lookup_not_found
+                    lookup == LookupUi.Failed -> R.string.lookup_failed
+                    lookup is LookupUi.Choose -> R.string.lookup_choose_or_continue
+                    lookupAvailable -> R.string.lookup_hint
+                    code != null && suggestions.isEmpty() -> R.string.lookup_unavailable_continue
+                    else -> R.string.lookup_unavailable
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),

@@ -33,4 +33,11 @@ class MapBoundsTest {
         assertTrue(p.project(LatLon(-47.3, 167.5)).y > WorldBounds.minY) // Stewart Island
         assertTrue(p.invert(WorldPoint(0.0, WorldBounds.minY)).lat < -57.9)
     }
+
+    @Test fun sheetSettlesByFlingThenByPosition() {
+        assertEquals(500f, sheetTarget(100f, 2000f, 500f, 1000f), 0f)
+        assertEquals(0f, sheetTarget(400f, -2000f, 500f, 1000f), 0f)
+        assertEquals(0f, sheetTarget(200f, 10f, 500f, 1000f), 0f)
+        assertEquals(500f, sheetTarget(300f, -10f, 500f, 1000f), 0f)
+    }
 }

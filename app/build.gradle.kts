@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -14,8 +16,12 @@ android {
         applicationId = "app.flyrecorder"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.1"
+        versionCode = 5
+        versionName = "0.3.0"
+
+        // Free AviationStack key, kept out of git in local.properties (aviationstack.key=…).
+        val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+        buildConfigField("String", "AVIATIONSTACK_KEY", "\"${local.getProperty("aviationstack.key", "")}\"")
     }
 
     buildTypes {
@@ -40,7 +46,7 @@ android {
     }
 
     androidResources {
-        // English is the primary locale; Simplified Chinese is kept for the upcoming language feature.
+        // English is the primary locale; Simplified Chinese is chosen in Settings → Language.
         localeFilters += listOf("en", "zh-rCN")
     }
 }

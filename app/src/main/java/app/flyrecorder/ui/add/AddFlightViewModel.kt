@@ -9,6 +9,9 @@ import app.flyrecorder.FlyApplication
 import app.flyrecorder.data.Airports
 import app.flyrecorder.data.FlightEntity
 import app.flyrecorder.data.FlightRepository
+import app.flyrecorder.data.lookup.FlightLookup
+import app.flyrecorder.data.lookup.LookupLeg
+import app.flyrecorder.data.lookup.LookupResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +32,17 @@ import java.time.LocalDate
 
 enum class AddStep { Search, Manual, Details }
 
+/** The online flight lookup on the search step. */
+sealed interface LookupUi {
+    data object Idle : LookupUi
+    data object Loading : LookupUi
+    /** Several legs fly under this number (QF1: SYD–SIN, SIN–LHR): the user picks one. */
+    data class Choose(val legs: List<RouteSuggestion>) : LookupUi
+    /** Nothing found, or the lookup failed: Continue goes on to manual entry. */
+    data object NotFound : LookupUi
+    data object Failed : LookupUi
+}
+
 data class AddFlightUiState(
     val step: AddStep = AddStep.Search,
     val draft: FlightDraft = FlightDraft(),
@@ -39,13 +53,17 @@ data class AddFlightUiState(
     val editing: Boolean = false,
     /** False while an edited flight is still being read from the database. */
     val loaded: Boolean = true,
+    val lookup: LookupUi = LookupUi.Idle,
 )
 
 class AddFlightViewModel(
     private val repository: FlightRepository,
     private val clock: Clock,
     private val editingId: Long? = null,
+    private val lookup: FlightLookup? = null,
 ) : ViewModel() {
+    val lookupAvailable: Boolean get() = lookup?.configured == true
+    private var lookupLegs: List<LookupLeg> = emptyList()
     private val _state = MutableStateFlow(
         if (editingId == null) AddFlightUiState(draft = FlightDraft(date = today()))
         else AddFlightUiState(step = AddStep.Manual, editing = true, loaded = false),
@@ -74,14 +92,77 @@ class AddFlightViewModel(
 
     fun today(): LocalDate = LocalDate.now(clock)
 
-    fun edit(transform: (FlightDraft) -> FlightDraft) = _state.update { it.copy(draft = transform(it.draft)) }
+    fun edit(transform: (FlightDraft) -> FlightDraft) = _state.update {
+        val draft = transform(it.draft)
+        // A new flight number or date needs a new lookup.
+        val reset = draft.flightNumber != it.draft.flightNumber || draft.date != it.draft.date
+        it.copy(draft = draft, lookup = if (reset) LookupUi.Idle else it.lookup)
+    }
 
     fun goTo(step: AddStep) = _state.update { it.copy(step = step, showErrors = false) }
 
-    /** Search → Manual with the typed flight number, if it's a valid code. */
-    fun continueFromSearch() = _state.update {
-        if (parseFlightCode(it.draft.flightNumber) != null) it.copy(step = AddStep.Manual, showErrors = false) else it
+    /**
+     * Search → look the flight up online and fill the route and times; with no result (or no
+     * lookup), on to Manual with the typed flight number.
+     */
+    fun continueFromSearch() {
+        val current = _state.value
+        val code = parseFlightCode(current.draft.flightNumber) ?: return
+        val lookup = lookup
+        if (lookup == null || !lookup.configured || current.lookup != LookupUi.Idle) {
+            if (current.lookup != LookupUi.Loading) _state.update { it.copy(step = AddStep.Manual, showErrors = false) }
+            return
+        }
+        val date = current.draft.date ?: today()
+        _state.update { it.copy(lookup = LookupUi.Loading) }
+        viewModelScope.launch {
+            val result = lookup.find(code.airline + code.number, date)
+            // The user may have changed the number while we waited.
+            if (_state.value.lookup != LookupUi.Loading) return@launch
+            val legs = (result as? LookupResult.Found)?.legs.orEmpty()
+                .filter { Airports[it.from] != null && Airports[it.to] != null }
+            lookupLegs = legs
+            when {
+                legs.size == 1 -> useLeg(0)
+                legs.size > 1 -> _state.update { it.copy(lookup = LookupUi.Choose(legs.map { l -> l.toSuggestion(code) })) }
+                result is LookupResult.Failed -> _state.update { it.copy(lookup = LookupUi.Failed) }
+                else -> _state.update { it.copy(lookup = LookupUi.NotFound) }
+            }
+        }
     }
+
+    /** Fill the form from a looked-up leg and show it on the route step to check. */
+    fun useLeg(index: Int) {
+        val leg = lookupLegs.getOrNull(index) ?: return
+        _state.update {
+            val d = it.draft
+            it.copy(
+                draft = d.copy(
+                    date = leg.departure.toLocalDate(),
+                    from = Airports[leg.from],
+                    to = Airports[leg.to],
+                    departure = leg.departure.toLocalTime(),
+                    arrival = leg.arrival.toLocalTime(),
+                    departureTerminal = leg.departureTerminal ?: d.departureTerminal,
+                    arrivalTerminal = leg.arrivalTerminal ?: d.arrivalTerminal,
+                    gate = leg.gate ?: d.gate,
+                    registration = leg.registration ?: d.registration,
+                ),
+                step = AddStep.Manual,
+                showErrors = false,
+                lookup = LookupUi.Idle,
+            )
+        }
+    }
+
+    private fun LookupLeg.toSuggestion(code: FlightCode) = RouteSuggestion(
+        code = code,
+        from = Airports[from]!!,
+        to = Airports[to]!!,
+        departure = departure.toLocalTime(),
+        arrival = arrival.toLocalTime(),
+        lastFlown = departure.toLocalDate(),
+    )
 
     /** Use a past route: fill route + times for the chosen date and go straight to the details step. */
     fun useSuggestion(s: RouteSuggestion) = _state.update {
@@ -123,7 +204,7 @@ class AddFlightViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as FlyApplication).container
-                AddFlightViewModel(container.flights, container.clock)
+                AddFlightViewModel(container.flights, container.clock, lookup = container.lookup)
             }
         }
 

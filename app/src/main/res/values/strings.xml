@@ -185,6 +185,7 @@
     <string name="stats_empty">Your stats show up here once a logged flight has landed.</string>
     <!-- Map -->
     <string name="map_routes">Routes</string>
+    <string name="map_sheet_toggle">Expand or collapse</string>
     <string name="map_zoom_in">Zoom in</string>
     <string name="map_zoom_out">Zoom out</string>
     <string name="map_recenter">Show all</string>
@@ -205,7 +206,9 @@
     <string name="dark_light">Light</string>
     <string name="dark_dark">Dark</string>
     <string name="dark_system">System</string>
-    <string name="settings_units">Units</string>
+    <string name="settings_units">Units &amp; language</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
     <string name="settings_distance">Distance</string>
     <string name="distance_km">Kilometres</string>
     <string name="distance_mi">Miles</string>
@@ -256,4 +259,16 @@
         <item quantity="other">Added %d sample flights</item>
     </plurals>
     <string name="samples_already_loaded">Sample flights are already in your logbook</string>
+    <string name="lookup_find">Find %1$s</string>
+    <string name="lookup_searching">Looking up…</string>
+    <string name="lookup_hint">We\'ll look up the route and times, then you can check them.</string>
+    <string name="lookup_choose_leg">This flight has more than one leg. Which one?</string>
+    <string name="lookup_not_found">Couldn\'t find this flight. Continue to enter the route and times yourself.</string>
+    <string name="lookup_failed">Flight lookup isn\'t working right now. Continue to enter the route and times yourself.</string>
+    <string name="flight_data_section">Flight data</string>
+    <string name="data_source">Data source</string>
+    <string name="api_key">API key</string>
+    <string name="api_key_connected">Connected</string>
+    <string name="api_key_missing">Not set</string>
+    <string name="lookup_choose_or_continue">Not the right one? Continue to enter it yourself.</string>
 </resources>
