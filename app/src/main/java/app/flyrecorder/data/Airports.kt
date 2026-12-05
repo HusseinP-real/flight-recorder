@@ -60,15 +60,21 @@ class AirportIndex(airports: List<Pair<Airport, AirportSize>>) {
          * Parses the bundled `airports.tsv` (see design/airports/gen_airports.py):
          * `iata name city country lat lon tz size`, with a header row. Bad rows are skipped.
          */
-        fun parseTsv(lines: Sequence<String>): List<Pair<Airport, AirportSize>> = lines.drop(1).mapNotNull { line ->
+        fun parseTsv(lines: Sequence<String>): List<Pair<Airport, AirportSize>> {
+            // ~350 distinct zones across 4000 rows; ZoneId.of is slow enough on-device to be worth caching.
+            val zones = HashMap<String, ZoneId?>()
+            return lines.drop(1).mapNotNull { line -> parseRow(line, zones) }.toList()
+        }
+
+        private fun parseRow(line: String, zones: MutableMap<String, ZoneId?>): Pair<Airport, AirportSize>? {
             val f = line.split('\t')
-            if (f.size < 8) return@mapNotNull null
-            val zone = runCatching { ZoneId.of(f[6]) }.getOrNull() ?: return@mapNotNull null
-            val lat = f[4].toDoubleOrNull() ?: return@mapNotNull null
-            val lon = f[5].toDoubleOrNull() ?: return@mapNotNull null
+            if (f.size < 8) return null
+            val zone = zones.getOrPut(f[6]) { runCatching { ZoneId.of(f[6]) }.getOrNull() } ?: return null
+            val lat = f[4].toDoubleOrNull() ?: return null
+            val lon = f[5].toDoubleOrNull() ?: return null
             val size = when (f[7]) { "L" -> AirportSize.Large; "M" -> AirportSize.Medium; else -> AirportSize.Small }
-            Airport(f[0], f[2], f[1], f[3], lat, lon, zone, fullName = true) to size
-        }.toList()
+            return Airport(f[0], f[2], f[1], f[3], lat, lon, zone, fullName = true) to size
+        }
     }
 }
 
@@ -121,7 +127,10 @@ object Airports {
         AirportIndex(curated + bundled)
     }
 
-    operator fun get(iata: String): Airport? = index[iata]
+    private val curatedByCode = curated.associate { it.first.iata to it.first }
+
+    /** Curated airports resolve without waiting for the bundled list to load. */
+    operator fun get(iata: String): Airport? = curatedByCode[iata.uppercase()] ?: index[iata]
 
     val all: List<Airport> get() = index.all
 

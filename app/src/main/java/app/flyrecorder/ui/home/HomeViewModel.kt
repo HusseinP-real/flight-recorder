@@ -11,7 +11,9 @@ import app.flyrecorder.data.FlightRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import java.time.Clock
 import java.time.format.DateTimeFormatter
@@ -26,7 +28,7 @@ class HomeViewModel(
 
     val state: StateFlow<HomeUiState> = combine(repository.flights, selected) { flights, filter ->
         buildHomeState(flights, filter, clock.instant(), clock.zone, formats)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun select(filter: HomeFilter) {
         selected.value = filter

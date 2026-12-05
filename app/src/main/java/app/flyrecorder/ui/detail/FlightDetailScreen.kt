@@ -363,7 +363,7 @@ private fun FlownBeforeCallout(registration: String, info: FlownBefore, modifier
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        AirlineMark("${info.times}×", container = c.tertiary.copy(alpha = 0.18f), content = c.onTertiaryContainer)
+        AirlineMark("${info.times}×", container = c.tertiary.copy(alpha = 0.18f), content = c.onTertiaryContainer, showLogo = false)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.flown_before_title, registration), style = MaterialTheme.typography.titleSmall, color = c.onTertiaryContainer)
             Text(
