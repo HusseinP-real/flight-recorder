@@ -46,6 +46,7 @@ import app.flyrecorder.ui.components.NavItem
 import app.flyrecorder.ui.detail.FlightDetailScreen
 import app.flyrecorder.ui.home.HomeScreen
 import app.flyrecorder.ui.add.AddFlightScreen
+import app.flyrecorder.ui.importer.ImportScreen
 import app.flyrecorder.ui.screens.MapScreen
 import app.flyrecorder.ui.screens.SettingsScreen
 import app.flyrecorder.ui.screens.StatsScreen
@@ -56,6 +57,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object MapRoute
 @Serializable data object AddFlightRoute
 @Serializable data object SettingsRoute
+@Serializable data object ImportFlightyRoute
 @Serializable data class FlightDetailRoute(val id: Long)
 
 private val tabRoutes = listOf(FlightsRoute, StatsRoute, MapRoute)
@@ -91,7 +93,15 @@ fun AppRoot() {
                     },
                 )
             }
-            composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
+            composable<SettingsRoute> {
+                SettingsScreen(onBack = { nav.popBackStack() }, onImportFlighty = { nav.navigate(ImportFlightyRoute) })
+            }
+            composable<ImportFlightyRoute> {
+                ImportScreen(
+                    onBack = { nav.popBackStack() },
+                    onDone = { nav.popBackStack(FlightsRoute, inclusive = false) },
+                )
+            }
         }
 
         // Status-bar scrim: content scrolls edge-to-edge but never collides with the clock/icons.

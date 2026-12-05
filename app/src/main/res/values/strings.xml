@@ -113,4 +113,38 @@
     <string name="cabin_premium_short">Premium</string>
     <string name="field_notes">Notes</string>
     <string name="notes_placeholder">Add a note (optional)</string>
+    <!-- Import -->
+    <string name="data_section">Data</string>
+    <string name="import_flighty">Import from Flighty</string>
+    <string name="import_flighty_title">Import from Flighty</string>
+    <string name="import_how_title">Export your flights from Flighty</string>
+    <string name="import_step_1">In Flighty, open your Profile and tap the gear icon for Settings.</string>
+    <string name="import_step_2">Under Account Data, tap Export Your Flights.</string>
+    <string name="import_step_3">Save the CSV to Files or Google Drive, then choose it below.</string>
+    <string name="import_privacy">The file is read on this phone only. Flights you already have are skipped.</string>
+    <string name="import_choose_file">Choose CSV file</string>
+    <string name="import_choose_another">Choose another file</string>
+    <string name="import_not_flighty">This doesn\'t look like a Flighty export</string>
+    <string name="import_missing_columns">Missing columns: %1$s</string>
+    <string name="import_unreadable">Couldn\'t read that file</string>
+    <string name="import_stat_new">New</string>
+    <string name="import_stat_duplicates">Already here</string>
+    <string name="import_stat_skipped">Skipped</string>
+    <string name="import_skipped_header">Skipped rows</string>
+    <string name="import_skipped_line">Row %1$d · %2$s · %3$s</string>
+    <string name="import_new_header">To import</string>
+    <string name="import_nothing_new">Nothing new to import</string>
+    <string name="import_view_flights">View flights</string>
+    <string name="import_reason_airport">Unknown airport</string>
+    <string name="import_reason_airline">Unknown airline</string>
+    <string name="import_reason_time">No departure or arrival time</string>
+    <string name="import_reason_incomplete">Missing route</string>
+    <plurals name="import_action">
+        <item quantity="one">Import %1$d flight</item>
+        <item quantity="other">Import %1$d flights</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">Imported %1$d flight</item>
+        <item quantity="other">Imported %1$d flights</item>
+    </plurals>
 </resources>

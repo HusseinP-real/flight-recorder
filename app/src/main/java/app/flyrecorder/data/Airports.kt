@@ -137,25 +137,54 @@ object Airports {
     fun search(query: String, limit: Int = 6): List<Airport> = index.search(query, limit)
 }
 
+/** Airline reference: IATA code, ICAO code and display name for common carriers. */
 object Airlines {
-    private val names = mapOf(
-        "QF" to "Qantas",
-        "VA" to "Virgin Australia",
-        "JQ" to "Jetstar",
-        "ZL" to "Rex",
-        "NZ" to "Air New Zealand",
-        "FJ" to "Fiji Airways",
-        "SQ" to "Singapore Airlines",
-        "CX" to "Cathay Pacific",
-        "NH" to "ANA",
-        "JL" to "Japan Airlines",
-        "EK" to "Emirates",
-        "MU" to "China Eastern",
-        "CA" to "Air China",
-        "CZ" to "China Southern",
-        "UA" to "United",
-        "DL" to "Delta",
-    )
+    private class Carrier(val iata: String, val icao: String, val name: String)
 
-    fun name(iata: String): String = names[iata.uppercase()] ?: iata.uppercase()
+    private val carriers = listOf(
+        Carrier("QF", "QFA", "Qantas"), Carrier("VA", "VOZ", "Virgin Australia"), Carrier("JQ", "JST", "Jetstar"),
+        Carrier("ZL", "RXA", "Rex"), Carrier("QQ", "UTY", "Alliance Airlines"), Carrier("NZ", "ANZ", "Air New Zealand"),
+        Carrier("FJ", "FJI", "Fiji Airways"), Carrier("NF", "AVN", "Air Vanuatu"), Carrier("PX", "ANG", "Air Niugini"),
+        Carrier("SB", "ACI", "Aircalin"), Carrier("TN", "THT", "Air Tahiti Nui"), Carrier("IE", "SOL", "Solomon Airlines"),
+        Carrier("SQ", "SIA", "Singapore Airlines"), Carrier("TR", "TGW", "Scoot"), Carrier("CX", "CPA", "Cathay Pacific"),
+        Carrier("UO", "HKE", "HK Express"), Carrier("NH", "ANA", "ANA"), Carrier("JL", "JAL", "Japan Airlines"),
+        Carrier("MM", "APJ", "Peach"), Carrier("EK", "UAE", "Emirates"), Carrier("QR", "QTR", "Qatar Airways"),
+        Carrier("EY", "ETD", "Etihad"), Carrier("MU", "CES", "China Eastern"), Carrier("CA", "CCA", "Air China"),
+        Carrier("CZ", "CSN", "China Southern"), Carrier("HU", "CHH", "Hainan Airlines"), Carrier("FM", "CSH", "Shanghai Airlines"),
+        Carrier("3U", "CSC", "Sichuan Airlines"), Carrier("ZH", "CSZ", "Shenzhen Airlines"), Carrier("MF", "CXA", "Xiamen Air"),
+        Carrier("9C", "CQH", "Spring Airlines"), Carrier("HO", "DKH", "Juneyao Air"), Carrier("CI", "CAL", "China Airlines"),
+        Carrier("BR", "EVA", "EVA Air"), Carrier("JX", "SJX", "Starlux"), Carrier("KE", "KAL", "Korean Air"),
+        Carrier("OZ", "AAR", "Asiana"), Carrier("TG", "THA", "Thai Airways"), Carrier("VN", "HVN", "Vietnam Airlines"),
+        Carrier("VJ", "VJC", "VietJet"), Carrier("MH", "MAS", "Malaysia Airlines"), Carrier("AK", "AXM", "AirAsia"),
+        Carrier("D7", "XAX", "AirAsia X"), Carrier("GA", "GIA", "Garuda Indonesia"), Carrier("PR", "PAL", "Philippine Airlines"),
+        Carrier("5J", "CEB", "Cebu Pacific"), Carrier("AI", "AIC", "Air India"), Carrier("6E", "IGO", "IndiGo"),
+        Carrier("UL", "ALK", "SriLankan"), Carrier("UA", "UAL", "United"), Carrier("DL", "DAL", "Delta"),
+        Carrier("AA", "AAL", "American Airlines"), Carrier("AS", "ASA", "Alaska Airlines"), Carrier("WN", "SWA", "Southwest"),
+        Carrier("B6", "JBU", "JetBlue"), Carrier("HA", "HAL", "Hawaiian Airlines"), Carrier("AC", "ACA", "Air Canada"),
+        Carrier("WS", "WJA", "WestJet"), Carrier("BA", "BAW", "British Airways"), Carrier("VS", "VIR", "Virgin Atlantic"),
+        Carrier("AF", "AFR", "Air France"), Carrier("KL", "KLM", "KLM"), Carrier("LH", "DLH", "Lufthansa"),
+        Carrier("LX", "SWR", "Swiss"), Carrier("OS", "AUA", "Austrian"), Carrier("SK", "SAS", "SAS"),
+        Carrier("AY", "FIN", "Finnair"), Carrier("IB", "IBE", "Iberia"), Carrier("TK", "THY", "Turkish Airlines"),
+        Carrier("U2", "EZY", "easyJet"), Carrier("FR", "RYR", "Ryanair"), Carrier("LA", "LAN", "LATAM"),
+        Carrier("SA", "SAA", "South African Airways"), Carrier("ET", "ETH", "Ethiopian Airlines"),
+    )
+    private val byIata = carriers.associateBy { it.iata }
+    private val byIcao = carriers.associateBy { it.icao }
+    private val byName = carriers.associateBy { it.name.lowercase() }
+
+    fun name(iata: String): String = byIata[iata.uppercase()]?.name ?: iata.uppercase()
+
+    /**
+     * Best-effort IATA code from whatever an export puts in its airline column:
+     * an IATA code, an ICAO code, or a carrier name. Null when it can't be resolved.
+     */
+    fun resolveIata(value: String): String? {
+        val v = value.trim()
+        if (v.isEmpty()) return null
+        val up = v.uppercase()
+        byIata[up]?.let { return it.iata }
+        byIcao[up]?.let { return it.iata }
+        byName[v.lowercase()]?.let { return it.iata }
+        return if (up.length == 2 && up.all { it.isLetterOrDigit() }) up else null
+    }
 }

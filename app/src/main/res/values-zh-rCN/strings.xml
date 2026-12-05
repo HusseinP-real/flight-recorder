@@ -109,4 +109,36 @@
     <string name="cabin_premium_short">超经</string>
     <string name="field_notes">备注</string>
     <string name="notes_placeholder">添加备注（可选）</string>
+    <!-- Import -->
+    <string name="data_section">数据</string>
+    <string name="import_flighty">从 Flighty 导入</string>
+    <string name="import_flighty_title">从 Flighty 导入</string>
+    <string name="import_how_title">先从 Flighty 导出航班</string>
+    <string name="import_step_1">在 Flighty 中打开个人资料，点齿轮图标进入设置。</string>
+    <string name="import_step_2">在 Account Data 中点 Export Your Flights。</string>
+    <string name="import_step_3">把 CSV 存到文件或 Google Drive，然后在下面选择它。</string>
+    <string name="import_privacy">文件只在本机读取。已有的航班会自动跳过。</string>
+    <string name="import_choose_file">选择 CSV 文件</string>
+    <string name="import_choose_another">选择其他文件</string>
+    <string name="import_not_flighty">这不像是 Flighty 导出的文件</string>
+    <string name="import_missing_columns">缺少列：%1$s</string>
+    <string name="import_unreadable">无法读取该文件</string>
+    <string name="import_stat_new">新航班</string>
+    <string name="import_stat_duplicates">已存在</string>
+    <string name="import_stat_skipped">已跳过</string>
+    <string name="import_skipped_header">跳过的行</string>
+    <string name="import_skipped_line">第 %1$d 行 · %2$s · %3$s</string>
+    <string name="import_new_header">将要导入</string>
+    <string name="import_nothing_new">没有新的航班可导入</string>
+    <string name="import_view_flights">查看航班</string>
+    <string name="import_reason_airport">未知机场</string>
+    <string name="import_reason_airline">未知航司</string>
+    <string name="import_reason_time">缺少起飞或降落时间</string>
+    <string name="import_reason_incomplete">缺少航线</string>
+    <plurals name="import_action">
+        <item quantity="other">导入 %1$d 个航班</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="other">已导入 %1$d 个航班</item>
+    </plurals>
 </resources>

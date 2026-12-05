@@ -37,7 +37,15 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, meta: String? = 
 
 /** Segmented-list row: icon tile, label, trailing value (Figma ListRow). */
 @Composable
-fun ListRow(icon: ImageVector, label: String, value: String?, shape: Shape, modifier: Modifier = Modifier) {
+fun ListRow(
+    icon: ImageVector,
+    label: String,
+    value: String?,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    /** Shown instead of the value, e.g. a chevron on navigation rows. */
+    trailingIcon: ImageVector? = null,
+) {
     val c = MaterialTheme.colorScheme
     Row(
         modifier
@@ -55,12 +63,16 @@ fun ListRow(icon: ImageVector, label: String, value: String?, shape: Shape, modi
             Icon(icon, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
         Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
-        Text(
-            value ?: "—",
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (trailingIcon != null) {
+            Icon(trailingIcon, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        } else {
+            Text(
+                value ?: "—",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

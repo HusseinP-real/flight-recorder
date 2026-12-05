@@ -1,18 +1,22 @@
 package app.flyrecorder.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -26,6 +30,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.flyrecorder.R
+import app.flyrecorder.ui.components.ListRow
+import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.theme.Shapes
 
 /** Shared page layout: status-bar inset, optional leading action, large title, scrolling body. */
@@ -99,9 +105,17 @@ fun MapScreen() = Page(stringResource(R.string.nav_map)) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) = Page(
+fun SettingsScreen(onBack: () -> Unit, onImportFlighty: () -> Unit) = Page(
     title = stringResource(R.string.settings),
     leading = Icons.AutoMirrored.Rounded.ArrowBack to onBack,
 ) {
-    PlaceholderCard(stringResource(R.string.coming_soon))
+    SectionHeader(stringResource(R.string.data_section), Modifier.offset(x = (-16).dp), top = 8.dp)
+    ListRow(
+        icon = Icons.Rounded.FileDownload,
+        label = stringResource(R.string.import_flighty),
+        value = null,
+        shape = Shapes.segmented(0, 1),
+        modifier = Modifier.clip(Shapes.segmented(0, 1)).clickable(onClick = onImportFlighty),
+        trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+    )
 }

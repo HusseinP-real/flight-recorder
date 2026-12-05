@@ -9,6 +9,8 @@ class FlightRepository(private val dao: FlightDao) {
 
     suspend fun add(flight: FlightEntity): Long = dao.insert(flight)
 
+    suspend fun addAll(flights: List<FlightEntity>) = dao.insertAll(flights)
+
     suspend fun update(flight: FlightEntity) = dao.update(flight)
 
     suspend fun delete(flight: FlightEntity) = dao.delete(flight)
