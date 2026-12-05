@@ -84,4 +84,33 @@
         <item quantity="one">%1$d time · last on %2$s, %3$s → %4$s</item>
         <item quantity="other">%1$d times · last on %2$s, %3$s → %4$s</item>
     </plurals>
+    <string name="close">Close</string>
+    <string name="add_manually">Add manually</string>
+    <string name="flight_details">Flight details</string>
+    <string name="field_flight_number">Flight number</string>
+    <string name="field_date">Date</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="pick_date">Pick a date</string>
+    <string name="lookup_unavailable">Flight lookup isn\'t connected yet. Enter the details yourself — it only takes a moment.</string>
+    <string name="enter_manually">Enter manually</string>
+    <string name="field_from">From</string>
+    <string name="field_to">To</string>
+    <string name="airport_placeholder">City or airport code</string>
+    <string name="swap_airports">Swap airports</string>
+    <string name="no_airport_match">No matching airport yet. Only a starter set of airports is bundled for now.</string>
+    <string name="field_departs">Departs</string>
+    <string name="field_arrives">Arrives</string>
+    <string name="field_airline">Airline</string>
+    <string name="airline_from_code">From flight no.</string>
+    <string name="field_flight_no">Flight no.</string>
+    <string name="route_summary_full">%1$s km · %2$s — calculated from airports &amp; time zones</string>
+    <string name="route_summary_km">%1$s km great-circle distance</string>
+    <string name="error_fill_fields">Fill in the highlighted fields. Flight numbers look like QF401.</string>
+    <string name="error_same_airport">From and To can\'t be the same airport.</string>
+    <string name="continue_">Continue</string>
+    <string name="save_flight">Save flight</string>
+    <string name="cabin_premium_short">Premium</string>
+    <string name="field_notes">Notes</string>
+    <string name="notes_placeholder">Add a note (optional)</string>
 </resources>

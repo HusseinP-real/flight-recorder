@@ -125,7 +125,7 @@ fun buildHomeState(
     )
 }
 
-private fun FlightEntity.toItem(f: HomeFormats): FlightItem {
+fun FlightEntity.toItem(f: HomeFormats): FlightItem {
     val from = Airports[fromIata]
     val to = Airports[toIata]
     val dep = departureScheduled.atZone(from?.zone ?: ZoneId.of("UTC"))

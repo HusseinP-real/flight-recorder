@@ -53,6 +53,8 @@ class DetailStateTest {
         assertEquals(SeatPosition.Window, seatPosition("40K", "A330-300"))
         assertEquals(SeatPosition.Window, seatPosition("5D", "Dash 8-400"))
         assertNull(seatPosition(null, "A320"))
+        assertNull(seatPosition("21F", null))
+        assertEquals(SeatPosition.Window, seatPosition("3A", null))
     }
 
     @Test fun internationalZoneLabel() {

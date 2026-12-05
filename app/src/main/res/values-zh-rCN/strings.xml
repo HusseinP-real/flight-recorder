@@ -80,4 +80,33 @@
     <plurals name="flown_before_body">
         <item quantity="other">第 %1$d 次 · 上次是 %2$s，%3$s → %4$s</item>
     </plurals>
+    <string name="close">关闭</string>
+    <string name="add_manually">手动添加</string>
+    <string name="flight_details">航班详情</string>
+    <string name="field_flight_number">航班号</string>
+    <string name="field_date">日期</string>
+    <string name="today">今天</string>
+    <string name="tomorrow">明天</string>
+    <string name="pick_date">选择日期</string>
+    <string name="lookup_unavailable">航班查询暂未接入。手动填写一下，很快就好。</string>
+    <string name="enter_manually">手动填写</string>
+    <string name="field_from">出发</string>
+    <string name="field_to">到达</string>
+    <string name="airport_placeholder">城市或机场代码</string>
+    <string name="swap_airports">交换机场</string>
+    <string name="no_airport_match">没有匹配的机场。目前只内置了部分常用机场。</string>
+    <string name="field_departs">起飞</string>
+    <string name="field_arrives">到达</string>
+    <string name="field_airline">航空公司</string>
+    <string name="airline_from_code">根据航班号识别</string>
+    <string name="field_flight_no">航班号</string>
+    <string name="route_summary_full">%1$s 公里 · %2$s — 根据机场和时区计算</string>
+    <string name="route_summary_km">大圆距离 %1$s 公里</string>
+    <string name="error_fill_fields">请填写标红的项目。航班号格式如 QF401。</string>
+    <string name="error_same_airport">出发和到达不能是同一个机场。</string>
+    <string name="continue_">继续</string>
+    <string name="save_flight">保存航班</string>
+    <string name="cabin_premium_short">超经</string>
+    <string name="field_notes">备注</string>
+    <string name="notes_placeholder">添加备注（可选）</string>
 </resources>

@@ -1,0 +1,604 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+package app.flyrecorder.ui.add
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.FlightLand
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.flyrecorder.R
+import app.flyrecorder.data.Airlines
+import app.flyrecorder.data.Airport
+import app.flyrecorder.data.Airports
+import app.flyrecorder.model.Cabin
+import app.flyrecorder.model.TripPurpose
+import app.flyrecorder.ui.components.ChoiceChip
+import app.flyrecorder.ui.components.FieldTile
+import app.flyrecorder.ui.components.FlyTextField
+import app.flyrecorder.ui.components.PrimaryButton
+import app.flyrecorder.ui.components.TimeDigitsTransformation
+import app.flyrecorder.ui.detail.SeatPosition
+import app.flyrecorder.ui.detail.seatPosition
+import app.flyrecorder.ui.home.HomeViewModel
+import app.flyrecorder.ui.home.UpcomingFlightCard
+import app.flyrecorder.ui.home.formatDuration
+import app.flyrecorder.ui.home.formatKm
+import app.flyrecorder.ui.home.toItem
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+@Composable
+fun AddFlightScreen(
+    onClose: () -> Unit,
+    onSaved: (Long) -> Unit,
+    viewModel: AddFlightViewModel = viewModel(factory = AddFlightViewModel.Factory),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.saved.collect(onSaved) }
+    BackHandler(enabled = state.step != AddStep.Search) { viewModel.back() }
+
+    val title = when (state.step) {
+        AddStep.Search -> R.string.add_flight
+        AddStep.Manual -> R.string.add_manually
+        AddStep.Details -> R.string.flight_details
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val isFirst = state.step == AddStep.Search
+            FilledTonalIconButton(
+                onClick = { if (!viewModel.back()) onClose() },
+                modifier = Modifier.size(44.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                Icon(
+                    if (isFirst) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(if (isFirst) R.string.close else R.string.back),
+                )
+            }
+            Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+        when (state.step) {
+            AddStep.Search -> SearchStep(state.draft, viewModel::edit, viewModel.today(), onManual = { viewModel.goTo(AddStep.Manual) })
+            AddStep.Manual -> ManualStep(state, viewModel::edit, viewModel::continueFromManual)
+            AddStep.Details -> DetailsStep(state, viewModel::edit, viewModel::save)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.StepBody(bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+    if (bottom != null) {
+        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) { bottom() }
+    }
+}
+
+// region Search
+
+@Composable
+private fun ColumnScope.SearchStep(
+    draft: FlightDraft,
+    edit: ((FlightDraft) -> FlightDraft) -> Unit,
+    today: LocalDate,
+    onManual: () -> Unit,
+) {
+    var picking by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (draft.flightNumber.isEmpty()) focusRequester.requestFocus() }
+    StepBody {
+        Text(
+            stringResource(R.string.add_flight_prompt),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+        )
+        FlyTextField(
+            value = draft.flightNumber,
+            onValueChange = { v -> edit { it.copy(flightNumber = v.take(8)) } },
+            label = stringResource(R.string.field_flight_number),
+            icon = Icons.Rounded.Flight,
+            placeholder = "QF401",
+            allCaps = true,
+            modifier = Modifier.focusRequester(focusRequester),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+        )
+        Text(
+            stringResource(R.string.field_date),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+        )
+        val date = draft.date ?: today
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(stringResource(R.string.today), date == today, onClick = { edit { it.copy(date = today) } })
+            ChoiceChip(stringResource(R.string.tomorrow), date == today.plusDays(1), onClick = { edit { it.copy(date = today.plusDays(1)) } })
+            if (date != today && date != today.plusDays(1)) {
+                ChoiceChip(mediumDate(date), true, onClick = { picking = true })
+            }
+            FilledTonalIconButton(
+                onClick = { picking = true },
+                modifier = Modifier.size(44.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) { Icon(Icons.Rounded.CalendarMonth, contentDescription = stringResource(R.string.pick_date)) }
+        }
+        Spacer(Modifier.height(24.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                stringResource(R.string.lookup_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Row(
+                Modifier
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .clickable(role = Role.Button, onClick = onManual)
+                    .padding(horizontal = 28.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(stringResource(R.string.enter_manually), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+        }
+    }
+    if (picking) {
+        DateDialog(draft.date ?: today, onDismiss = { picking = false }) { d -> edit { it.copy(date = d) }; picking = false }
+    }
+}
+
+// endregion
+
+// region Manual
+
+private fun Airport.display() = "$iata · " + if (name == city) city else "$city $name"
+
+@Composable
+private fun ColumnScope.ManualStep(
+    state: AddFlightUiState,
+    edit: ((FlightDraft) -> FlightDraft) -> Unit,
+    onContinue: () -> Unit,
+) {
+    val draft = state.draft
+    val errors = if (state.showErrors) draft.errors() else emptySet()
+    var fromQuery by rememberSaveable { mutableStateOf(draft.from?.display().orEmpty()) }
+    var toQuery by rememberSaveable { mutableStateOf(draft.to?.display().orEmpty()) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
+    val fromInteraction = remember { MutableInteractionSource() }
+    val toInteraction = remember { MutableInteractionSource() }
+    val fromFocused by fromInteraction.collectIsFocusedAsState()
+    val toFocused by toInteraction.collectIsFocusedAsState()
+    val suggesting = (fromFocused && draft.from == null && fromQuery.isNotBlank()) ||
+        (toFocused && draft.to == null && toQuery.isNotBlank())
+
+    StepBody(bottom = {
+        PrimaryButton(stringResource(R.string.continue_), onClick = { focus.clearFocus(); onContinue() }, icon = Icons.AutoMirrored.Rounded.ArrowForward)
+    }) {
+        Box {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AirportField(
+                    label = stringResource(R.string.field_from),
+                    icon = Icons.Rounded.FlightTakeoff,
+                    query = fromQuery,
+                    selected = draft.from,
+                    interaction = fromInteraction,
+                    isError = DraftError.From in errors || DraftError.SameAirport in errors,
+                    onQuery = { q -> fromQuery = q; if (draft.from != null) edit { it.copy(from = null) } },
+                    onPick = { a -> fromQuery = a.display(); edit { it.copy(from = a) }; focus.clearFocus() },
+                )
+                AirportField(
+                    label = stringResource(R.string.field_to),
+                    icon = Icons.Rounded.FlightLand,
+                    query = toQuery,
+                    selected = draft.to,
+                    interaction = toInteraction,
+                    isError = DraftError.To in errors || DraftError.SameAirport in errors,
+                    onQuery = { q -> toQuery = q; if (draft.to != null) edit { it.copy(to = null) } },
+                    onPick = { a -> toQuery = a.display(); edit { it.copy(to = a) }; focus.clearFocus() },
+                )
+            }
+            // Swap sits on the seam between From and To (hidden while suggestions are open).
+            if (!suggesting) Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-40).dp, y = 52.dp)
+                    .size(44.dp, 40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .clickable(role = Role.Button) {
+                        val (f, t) = fromQuery to toQuery
+                        fromQuery = t; toQuery = f
+                        edit { it.copy(from = it.to, to = it.from) }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.SwapVert, contentDescription = stringResource(R.string.swap_airports), tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldTile(
+                stringResource(R.string.field_date), draft.date?.let { shortDate(it) }, { dialog = "date" },
+                Modifier.weight(1.1f), icon = Icons.Rounded.CalendarMonth, isError = DraftError.Date in errors,
+            )
+            TimeField(
+                stringResource(R.string.field_departs), draft.departure, DraftError.Departure in errors, Modifier.weight(1f),
+            ) { t -> edit { it.copy(departure = t) } }
+            TimeField(
+                stringResource(R.string.field_arrives), draft.arrival, DraftError.Arrival in errors, Modifier.weight(1f),
+            ) { t -> edit { it.copy(arrival = t) } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val code = parseFlightCode(draft.flightNumber)
+            FieldTile(
+                stringResource(R.string.field_airline),
+                code?.let { Airlines.name(it.airline) },
+                onClick = {},
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.Flight,
+                placeholder = stringResource(R.string.airline_from_code),
+            )
+            FlyTextField(
+                value = draft.flightNumber,
+                onValueChange = { v -> edit { it.copy(flightNumber = v.take(8)) } },
+                label = stringResource(R.string.field_flight_no),
+                icon = Icons.Rounded.Tag,
+                placeholder = "QF401",
+                allCaps = true,
+                isError = DraftError.FlightNumber in errors,
+                clearable = false,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            )
+        }
+
+        val km = draft.distanceKm()
+        val schedule = draft.schedule()
+        if (km != null) {
+            Row(
+                Modifier.padding(start = 8.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Straighten, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp))
+                val summary = if (schedule != null) {
+                    stringResource(R.string.route_summary_full, formatKm(km), formatDuration(schedule.duration))
+                } else {
+                    stringResource(R.string.route_summary_km, formatKm(km))
+                }
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (errors.isNotEmpty()) {
+            Text(
+                stringResource(if (DraftError.SameAirport in errors) R.string.error_same_airport else R.string.error_fill_fields),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+
+    when (dialog) {
+        "date" -> DateDialog(draft.date ?: LocalDate.now(), onDismiss = { dialog = null }) { d -> edit { it.copy(date = d) }; dialog = null }
+    }
+}
+
+@Composable
+private fun AirportField(
+    label: String,
+    icon: ImageVector,
+    query: String,
+    selected: Airport?,
+    interaction: MutableInteractionSource,
+    isError: Boolean,
+    onQuery: (String) -> Unit,
+    onPick: (Airport) -> Unit,
+) {
+    val focused by interaction.collectIsFocusedAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlyTextField(
+            value = query,
+            onValueChange = onQuery,
+            label = label,
+            icon = icon,
+            placeholder = stringResource(R.string.airport_placeholder),
+            isError = isError,
+            interactionSource = interaction,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
+        )
+        if (focused && selected == null && query.isNotBlank()) {
+            AirportSuggestions(Airports.search(query), onPick)
+        }
+    }
+}
+
+@Composable
+private fun AirportSuggestions(results: List<Airport>, onPick: (Airport) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(c.surfaceContainerLow)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (results.isEmpty()) {
+            Text(
+                stringResource(R.string.no_airport_match),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        results.forEachIndexed { i, a ->
+            val top = i == 0
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (top) c.surfaceContainerHigh else c.surfaceContainerLow)
+                    .clickable(role = Role.Button) { onPick(a) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(52.dp, 36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (top) c.primary else c.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(a.iata, style = MaterialTheme.typography.titleSmall, color = if (top) c.onPrimary else c.onSurface)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(if (a.name == a.city) a.city else "${a.city} ${a.name}", style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1)
+                    Text(
+                        "${a.city}, ${Locale.Builder().setRegion(a.countryCode).build().displayCountry}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// endregion
+
+// region Details
+
+@Composable
+private fun ColumnScope.DetailsStep(
+    state: AddFlightUiState,
+    edit: ((FlightDraft) -> FlightDraft) -> Unit,
+    onSave: () -> Unit,
+) {
+    val draft = state.draft
+    val formats = remember { HomeViewModel.formats() }
+    val preview = remember(draft) { draft.toEntity(Instant.now())?.toItem(formats) }
+    StepBody(bottom = {
+        PrimaryButton(stringResource(R.string.save_flight), onClick = onSave, icon = Icons.Rounded.Check, enabled = !state.saving)
+    }) {
+        if (preview != null) UpcomingFlightCard(preview, onClick = null)
+
+        Label(R.string.row_seat)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlyTextField(
+                value = draft.seat,
+                onValueChange = { v -> edit { it.copy(seat = v.take(4)) } },
+                label = stringResource(R.string.row_seat),
+                icon = Icons.Rounded.AirlineSeatReclineNormal,
+                placeholder = "14A",
+                allCaps = true,
+                clearable = false,
+                modifier = Modifier.width(140.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+            )
+            seatPosition(draft.seat, null)?.let { pos ->
+                val label = when (pos) {
+                    SeatPosition.Window -> R.string.seat_window
+                    SeatPosition.Middle -> R.string.seat_middle
+                    SeatPosition.Aisle -> R.string.seat_aisle
+                }
+                ChoiceChip(stringResource(label), selected = true, onClick = {}, leading = Icons.Rounded.Check)
+            }
+        }
+
+        Label(R.string.row_cabin)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Cabin.Economy to R.string.cabin_economy,
+                Cabin.PremiumEconomy to R.string.cabin_premium_short,
+                Cabin.Business to R.string.cabin_business,
+                Cabin.First to R.string.cabin_first,
+            ).forEach { (cabin, label) ->
+                ChoiceChip(stringResource(label), draft.cabin == cabin, onClick = { edit { it.copy(cabin = cabin) } })
+            }
+        }
+
+        Label(R.string.row_purpose)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                TripPurpose.Leisure to R.string.purpose_leisure,
+                TripPurpose.Business to R.string.purpose_business,
+                TripPurpose.Other to R.string.purpose_other,
+            ).forEach { (purpose, label) ->
+                ChoiceChip(stringResource(label), draft.purpose == purpose, onClick = { edit { it.copy(purpose = purpose) } })
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        FlyTextField(
+            value = draft.notes,
+            onValueChange = { v -> edit { it.copy(notes = v) } },
+            label = stringResource(R.string.field_notes),
+            icon = Icons.AutoMirrored.Rounded.Notes,
+            placeholder = stringResource(R.string.notes_placeholder),
+            singleLine = false,
+            clearable = false,
+        )
+    }
+}
+
+@Composable
+private fun Label(res: Int) {
+    Text(
+        stringResource(res),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+    )
+}
+
+// endregion
+
+// region Pickers & formatting
+
+@Composable
+private fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onDismiss()
+            }) { Text(stringResource(android.R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    ) { DatePicker(state) }
+}
+
+/** 24-hour time typed as digits on the number pad ("1835" → 18:35). */
+@Composable
+private fun TimeField(label: String, value: LocalTime?, isError: Boolean, modifier: Modifier, onChange: (LocalTime?) -> Unit) {
+    var digits by rememberSaveable { mutableStateOf(value?.toDigits().orEmpty()) }
+    val invalid = digits.length == 4 && parseTimeDigits(digits) == null
+    FlyTextField(
+        value = digits,
+        onValueChange = { v ->
+            digits = v.filter(Char::isDigit).take(4)
+            onChange(parseTimeDigits(digits).takeIf { digits.length == 4 })
+        },
+        label = label,
+        placeholder = "--:--",
+        isError = isError || invalid,
+        clearable = false,
+        visualTransformation = TimeDigitsTransformation,
+        modifier = modifier,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+    )
+}
+
+private fun shortDate(d: LocalDate): String = DateTimeFormatter.ofPattern(
+    android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM"),
+).format(d)
+private fun mediumDate(d: LocalDate): String = DateTimeFormatter.ofPattern(
+    android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM"),
+).format(d)
+
+// endregion

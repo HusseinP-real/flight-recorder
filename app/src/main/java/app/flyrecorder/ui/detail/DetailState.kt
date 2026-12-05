@@ -75,7 +75,9 @@ fun zoneLabel(t: ZonedDateTime): String =
 /** Rough seat position from the seat letter and aircraft type. Good enough for common AU fleets. */
 fun seatPosition(seat: String?, aircraft: String?): SeatPosition? {
     val letter = seat?.trim()?.lastOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: return null
-    val type = aircraft.orEmpty().uppercase()
+    // Without the aircraft type only seat A is certain (a window on every layout).
+    if (aircraft.isNullOrBlank()) return if (letter == 'A') SeatPosition.Window else null
+    val type = aircraft.uppercase()
     val turboprop = "DASH" in type || "ATR" in type || "Q400" in type
     val narrow = listOf("737", "A32", "A31", "A22", "717", "E19", "E17").any { it in type }
     return when {

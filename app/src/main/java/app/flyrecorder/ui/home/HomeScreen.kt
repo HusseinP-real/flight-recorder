@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
+import app.flyrecorder.ui.components.ChoiceChip
 import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.theme.FlyMotion
 import app.flyrecorder.ui.theme.Shapes
@@ -172,27 +173,8 @@ private fun FilterChips(filters: List<HomeFilter>, selected: HomeFilter, onSelec
                 HomeFilter.International -> stringResource(R.string.filter_international)
                 HomeFilter.Domestic -> stringResource(R.string.filter_domestic)
             }
-            FilterChip(label, filter == selected) { onSelect(filter) }
+            ChoiceChip(label, filter == selected, onClick = { onSelect(filter) })
         }
-    }
-}
-
-@Composable
-private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) c.primaryContainer else c.surfaceContainerHigh, FlyMotion.fastEffects(), label = "chipBg")
-    val fg by animateColorAsState(if (selected) c.onPrimaryContainer else c.onSurfaceVariant, FlyMotion.fastEffects(), label = "chipFg")
-    val radius by animateDpAsState(if (selected) 22.dp else 18.dp, FlyMotion.fastSpatial(), label = "chipRadius")
-    Box(
-        Modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(radius))
-            .background(bg)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = fg)
     }
 }
 

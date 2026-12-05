@@ -1,0 +1,89 @@
+package app.flyrecorder.ui.add
+
+import app.flyrecorder.data.Airports
+import app.flyrecorder.model.FlightStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+
+class FlightDraftTest {
+    private val now = Instant.parse("2026-12-05T00:00:00Z")
+    private fun draft(from: String, to: String, date: String, dep: String, arr: String, code: String = "QF401") = FlightDraft(
+        flightNumber = code,
+        date = LocalDate.parse(date),
+        from = Airports[from],
+        to = Airports[to],
+        departure = LocalTime.parse(dep),
+        arrival = LocalTime.parse(arr),
+    )
+
+    @Test fun parsesFlightCodes() {
+        assertEquals(FlightCode("QF", "401"), parseFlightCode("qf401"))
+        assertEquals(FlightCode("QF", "1"), parseFlightCode("QF 001"))
+        assertEquals(FlightCode("3K", "123"), parseFlightCode("3K123"))
+        assertNull(parseFlightCode("12345"))
+        assertNull(parseFlightCode("QANTAS"))
+        assertNull(parseFlightCode(""))
+    }
+
+    @Test fun sameDayDomestic() {
+        val s = draft("SYD", "MEL", "2026-12-18", "06:00", "07:35").schedule()!!
+        assertEquals(95L, s.duration.toMinutes())
+    }
+
+    @Test fun overnightAcrossTimeZones() {
+        // SYD 23:00 AEDT → PER 01:30 AWST next day: 5h30m.
+        val s = draft("SYD", "PER", "2026-12-18", "23:00", "01:30").schedule()!!
+        assertEquals(330L, s.duration.toMinutes())
+    }
+
+    @Test fun eastboundDateLineArrivesSameLocalDay() {
+        // SYD 10:00 AEDT (UTC+11) → LAX 06:30 PST (UTC-8) the same calendar day: 15h30m.
+        val s = draft("SYD", "LAX", "2026-12-18", "10:00", "06:30", "QF11").schedule()!!
+        assertEquals(15L * 60 + 30, s.duration.toMinutes())
+    }
+
+    @Test fun westboundDateLineArrivesTwoDaysLater() {
+        // LAX 22:30 → SYD 08:00, two calendar days later locally: about 14.5h.
+        val s = draft("LAX", "SYD", "2026-12-18", "22:30", "08:00", "QF12").schedule()!!
+        assertEquals(14L * 60 + 30, s.duration.toMinutes())
+    }
+
+    @Test fun validationFlagsMissingAndSameAirport() {
+        val errors = FlightDraft(flightNumber = "x", from = Airports["SYD"], to = Airports["SYD"]).errors()
+        assertTrue(DraftError.FlightNumber in errors)
+        assertTrue(DraftError.SameAirport in errors)
+        assertTrue(DraftError.Date in errors)
+        assertTrue(FlightDraft().errors().containsAll(listOf(DraftError.From, DraftError.To, DraftError.Departure, DraftError.Arrival)))
+    }
+
+    @Test fun toEntityFillsDerivedFields() {
+        val e = draft("SYD", "MEL", "2026-12-18", "06:00", "07:35").copy(seat = " 14a ").toEntity(now)!!
+        assertEquals("QF", e.airlineIata)
+        assertEquals("401", e.flightNumber)
+        assertEquals("14A", e.seat)
+        assertEquals(FlightStatus.Scheduled, e.status)
+        assertTrue(e.distanceKm in 690..720)
+        val past = draft("SYD", "MEL", "2026-01-10", "06:00", "07:35").toEntity(now)!!
+        assertEquals(FlightStatus.Landed, past.status)
+    }
+
+    @Test fun airportSearchRanksCodeThenCity() {
+        assertEquals("MEL", Airports.search("mel").first().iata)
+        assertEquals("SYD", Airports.search("Syd").first().iata)
+        assertTrue(Airports.search("tokyo").map { it.iata }.containsAll(listOf("HND", "NRT")))
+        assertTrue(Airports.search("  ").isEmpty())
+    }
+
+    @Test fun parsesTimeDigits() {
+        assertEquals(LocalTime.of(18, 35), parseTimeDigits("1835"))
+        assertEquals(LocalTime.of(8, 5), parseTimeDigits("805"))
+        assertNull(parseTimeDigits("2460"))
+        assertNull(parseTimeDigits("18"))
+        assertEquals("0605", LocalTime.of(6, 5).toDigits())
+    }
+}

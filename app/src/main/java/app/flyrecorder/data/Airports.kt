@@ -20,7 +20,7 @@ object Airports {
     private fun a(iata: String, city: String, name: String, cc: String, lat: Double, lon: Double, zone: String) =
         Airport(iata, city, name, cc, lat, lon, ZoneId.of(zone))
 
-    private val all = listOf(
+    private val byCode = listOf(
         a("SYD", "Sydney", "Kingsford Smith", "AU", -33.9461, 151.1772, "Australia/Sydney"),
         a("MEL", "Melbourne", "Tullamarine", "AU", -37.6690, 144.8410, "Australia/Melbourne"),
         a("BNE", "Brisbane", "Brisbane", "AU", -27.3842, 153.1175, "Australia/Brisbane"),
@@ -46,7 +46,28 @@ object Airports {
         a("LAX", "Los Angeles", "Los Angeles", "US", 33.9416, -118.4085, "America/Los_Angeles"),
     ).associateBy { it.iata }
 
-    operator fun get(iata: String): Airport? = all[iata.uppercase()]
+    operator fun get(iata: String): Airport? = byCode[iata.uppercase()]
+
+    val all: Collection<Airport> get() = byCode.values
+
+    /** Autocomplete: exact code first, then code prefix, city prefix, then any name/city match. */
+    fun search(query: String, limit: Int = 6): List<Airport> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        fun rank(a: Airport): Int? = when {
+            a.iata.equals(q, ignoreCase = true) -> 0
+            a.iata.startsWith(q, ignoreCase = true) -> 1
+            a.city.startsWith(q, ignoreCase = true) -> 2
+            a.name.startsWith(q, ignoreCase = true) -> 3
+            a.city.contains(q, ignoreCase = true) || a.name.contains(q, ignoreCase = true) -> 4
+            else -> null
+        }
+        return byCode.values
+            .mapNotNull { a -> rank(a)?.let { it to a } }
+            .sortedWith(compareBy({ it.first }, { it.second.iata }))
+            .take(limit)
+            .map { it.second }
+    }
 }
 
 object Airlines {

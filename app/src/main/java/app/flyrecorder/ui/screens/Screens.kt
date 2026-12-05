@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -96,14 +95,6 @@ fun StatsScreen() = Page(stringResource(R.string.nav_stats), stringResource(R.st
 
 @Composable
 fun MapScreen() = Page(stringResource(R.string.nav_map)) {
-    PlaceholderCard(stringResource(R.string.coming_soon))
-}
-
-@Composable
-fun AddFlightScreen(onClose: () -> Unit) = Page(
-    title = stringResource(R.string.add_flight_prompt),
-    leading = Icons.Rounded.Close to onClose,
-) {
     PlaceholderCard(stringResource(R.string.coming_soon))
 }
 

@@ -50,7 +50,7 @@ fun formatKm(km: Int): String = NumberFormat.getIntegerInstance().format(km)
 
 /** Hero card for the next upcoming flight (Figma FlightCard/Upcoming). */
 @Composable
-fun UpcomingFlightCard(flight: FlightItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun UpcomingFlightCard(flight: FlightItem, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val numeric = FlyTheme.numeric
     Column(
@@ -58,7 +58,7 @@ fun UpcomingFlightCard(flight: FlightItem, onClick: () -> Unit, modifier: Modifi
             .fillMaxWidth()
             .clip(Shapes.Card)
             .background(c.surfaceContainerLow)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {

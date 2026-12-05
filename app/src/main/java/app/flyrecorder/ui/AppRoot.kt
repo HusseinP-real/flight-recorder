@@ -45,7 +45,7 @@ import app.flyrecorder.ui.components.FloatingNavBar
 import app.flyrecorder.ui.components.NavItem
 import app.flyrecorder.ui.detail.FlightDetailScreen
 import app.flyrecorder.ui.home.HomeScreen
-import app.flyrecorder.ui.screens.AddFlightScreen
+import app.flyrecorder.ui.add.AddFlightScreen
 import app.flyrecorder.ui.screens.MapScreen
 import app.flyrecorder.ui.screens.SettingsScreen
 import app.flyrecorder.ui.screens.StatsScreen
@@ -83,7 +83,14 @@ fun AppRoot() {
             composable<FlightDetailRoute> { FlightDetailScreen(onBack = { nav.popBackStack() }) }
             composable<StatsRoute> { StatsScreen() }
             composable<MapRoute> { MapScreen() }
-            composable<AddFlightRoute> { AddFlightScreen(onClose = { nav.popBackStack() }) }
+            composable<AddFlightRoute> {
+                AddFlightScreen(
+                    onClose = { nav.popBackStack() },
+                    onSaved = { id ->
+                        nav.navigate(FlightDetailRoute(id)) { popUpTo<AddFlightRoute> { inclusive = true } }
+                    },
+                )
+            }
             composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
         }
 
