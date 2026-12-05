@@ -2,6 +2,7 @@ package app.flyrecorder.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -34,10 +35,7 @@ fun FlyRecorderTheme(
             } else {
                 if (dark) skyDarkScheme else skyLightScheme
             }
-        ThemeSeed.Sky -> if (dark) skyDarkScheme else skyLightScheme
-        ThemeSeed.Dusk -> if (dark) duskDarkScheme else duskLightScheme
-        ThemeSeed.Aurora -> if (dark) auroraDarkScheme else auroraLightScheme
-        ThemeSeed.RedEye -> if (dark) redeyeDarkScheme else redeyeLightScheme
+        else -> seedScheme(seed, dark)
     }
     // TODO: harmonise status colours against the wallpaper primary at runtime.
     val status = when (seed) {
@@ -58,6 +56,14 @@ fun FlyRecorderTheme(
             content = content,
         )
     }
+}
+
+/** The bundled scheme for a seed (Sky for Wallpaper, whose colours come from the system). */
+internal fun seedScheme(seed: ThemeSeed, dark: Boolean): ColorScheme = when (seed) {
+    ThemeSeed.Wallpaper, ThemeSeed.Sky -> if (dark) skyDarkScheme else skyLightScheme
+    ThemeSeed.Dusk -> if (dark) duskDarkScheme else duskLightScheme
+    ThemeSeed.Aurora -> if (dark) auroraDarkScheme else auroraLightScheme
+    ThemeSeed.RedEye -> if (dark) redeyeDarkScheme else redeyeLightScheme
 }
 
 /** Convenience accessors: `FlyTheme.status`, `FlyTheme.numeric`. */

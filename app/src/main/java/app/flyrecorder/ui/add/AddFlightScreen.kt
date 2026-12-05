@@ -101,14 +101,14 @@ import app.flyrecorder.ui.detail.seatPosition
 import app.flyrecorder.ui.home.HomeViewModel
 import app.flyrecorder.ui.home.UpcomingFlightCard
 import app.flyrecorder.ui.home.formatDuration
-import app.flyrecorder.ui.home.formatKm
+import app.flyrecorder.ui.LocalPrefs
+import app.flyrecorder.ui.formatDistance
 import app.flyrecorder.ui.home.toItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 @Composable
@@ -307,7 +307,8 @@ private fun ColumnScope.SearchStep(
 @Composable
 private fun SuggestionRow(s: RouteSuggestion, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    val clock = LocalPrefs.current.clock
+    val time = remember(clock) { HomeViewModel.formats(clock = clock).time }
     Row(
         Modifier
             .fillMaxWidth()
@@ -452,9 +453,9 @@ private fun ColumnScope.ManualStep(
             ) {
                 Icon(Icons.Rounded.Straighten, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp))
                 val summary = if (schedule != null) {
-                    stringResource(R.string.route_summary_full, formatKm(km), formatDuration(schedule.duration))
+                    stringResource(R.string.route_summary_full, formatDistance(km), formatDuration(schedule.duration))
                 } else {
-                    stringResource(R.string.route_summary_km, formatKm(km))
+                    stringResource(R.string.route_summary_km, formatDistance(km))
                 }
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -568,8 +569,9 @@ private fun ColumnScope.DetailsStep(
     onSave: () -> Unit,
 ) {
     val draft = state.draft
-    val formats = remember { HomeViewModel.formats() }
-    val preview = remember(draft) { draft.toEntity(Instant.now())?.toItem(formats) }
+    val clock = LocalPrefs.current.clock
+    val formats = remember(clock) { HomeViewModel.formats(clock = clock) }
+    val preview = remember(draft, formats) { draft.toEntity(Instant.now())?.toItem(formats) }
     StepBody(bottom = {
         PrimaryButton(stringResource(if (state.editing) R.string.save_changes else R.string.save_flight), onClick = onSave, icon = Icons.Rounded.Check, enabled = !state.saving)
     }) {

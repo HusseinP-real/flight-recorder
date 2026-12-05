@@ -5,6 +5,7 @@ import app.flyrecorder.data.Airports
 import app.flyrecorder.data.FlightRepository
 import app.flyrecorder.data.FlyDatabase
 import app.flyrecorder.data.SampleFlights
+import app.flyrecorder.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +17,7 @@ class AppContainer(app: Application) {
     val clock: Clock = Clock.systemDefaultZone()
     val database: FlyDatabase = FlyDatabase.create(app)
     val flights = FlightRepository(database.flightDao())
+    val settings = SettingsRepository(app)
 }
 
 class FlyApplication : Application() {

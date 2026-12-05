@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
 import app.flyrecorder.ui.components.ChoiceChip
+import app.flyrecorder.ui.formatDistance
 import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.theme.FlyMotion
 import app.flyrecorder.ui.theme.Shapes
@@ -109,7 +110,7 @@ fun HomeContent(
                     meta = stringResource(
                         R.string.history_meta,
                         pluralStringResource(R.plurals.flight_count, section.flights.size, section.flights.size),
-                        formatKm(section.totalKm),
+                        formatDistance(section.totalKm),
                     ),
                 )
             }

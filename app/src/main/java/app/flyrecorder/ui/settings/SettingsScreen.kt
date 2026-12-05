@@ -1,0 +1,247 @@
+package app.flyrecorder.ui.settings
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SettingsBrightness
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.flyrecorder.BuildConfig
+import app.flyrecorder.R
+import app.flyrecorder.data.ClockFormat
+import app.flyrecorder.data.DistanceUnit
+import app.flyrecorder.ui.LocalPrefs
+import app.flyrecorder.ui.components.ListRow
+import app.flyrecorder.ui.components.SectionHeader
+import app.flyrecorder.ui.theme.DarkMode
+import app.flyrecorder.ui.theme.FlyMotion
+import app.flyrecorder.ui.theme.Shapes
+import app.flyrecorder.ui.theme.ThemeSeed
+import app.flyrecorder.ui.theme.seedScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onImportFlighty: () -> Unit,
+    viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
+) {
+    val prefs = LocalPrefs.current
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(bottom = 48.dp),
+    ) {
+        Row(Modifier.padding(start = 12.dp, top = 8.dp)) {
+            FilledTonalIconButton(
+                onClick = onBack,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceContainerHigh, contentColor = c.onSurfaceVariant),
+            ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null) }
+        }
+        Text(
+            stringResource(R.string.settings),
+            style = MaterialTheme.typography.headlineLarge,
+            color = c.onSurface,
+            modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
+        )
+
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Header(R.string.settings_theme)
+            Column(
+                Modifier.fillMaxWidth().clip(Shapes.Card).background(c.surfaceContainer).padding(12.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf(
+                        ThemeSeed.Wallpaper to R.string.theme_wallpaper,
+                        ThemeSeed.Sky to R.string.theme_sky,
+                        ThemeSeed.Dusk to R.string.theme_dusk,
+                        ThemeSeed.Aurora to R.string.theme_aurora,
+                        ThemeSeed.RedEye to R.string.theme_redeye,
+                    ).forEach { (seed, label) ->
+                        Swatch(seed, stringResource(label), prefs.seed == seed) { viewModel.setSeed(seed) }
+                    }
+                }
+                Text(
+                    stringResource(R.string.settings_appearance),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        Triple(DarkMode.Light, R.string.dark_light, Icons.Rounded.LightMode),
+                        Triple(DarkMode.Dark, R.string.dark_dark, Icons.Rounded.DarkMode),
+                        Triple(DarkMode.System, R.string.dark_system, Icons.Rounded.SettingsBrightness),
+                    ).forEachIndexed { i, (mode, label, icon) ->
+                        Segment(stringResource(label), icon, prefs.darkMode == mode, i, Modifier.weight(1f)) { viewModel.setDarkMode(mode) }
+                    }
+                }
+            }
+
+            Header(R.string.settings_units)
+            ListRow(
+                icon = Icons.Rounded.Straighten,
+                label = stringResource(R.string.settings_distance),
+                value = stringResource(if (prefs.distance == DistanceUnit.Km) R.string.distance_km else R.string.distance_mi),
+                shape = Shapes.segmented(0, 2),
+                modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(0, 2)).clickable {
+                    viewModel.setDistance(if (prefs.distance == DistanceUnit.Km) DistanceUnit.Mi else DistanceUnit.Km)
+                },
+            )
+            ListRow(
+                icon = Icons.Rounded.Schedule,
+                label = stringResource(R.string.settings_time_format),
+                value = stringResource(if (prefs.clock == ClockFormat.H24) R.string.clock_24 else R.string.clock_12),
+                shape = Shapes.segmented(1, 2),
+                modifier = Modifier.clip(Shapes.segmented(1, 2)).clickable {
+                    viewModel.setClock(if (prefs.clock == ClockFormat.H24) ClockFormat.H12 else ClockFormat.H24)
+                },
+            )
+
+            Header(R.string.data_section)
+            ListRow(
+                icon = Icons.Rounded.FileDownload,
+                label = stringResource(R.string.import_flighty),
+                value = null,
+                shape = Shapes.segmented(0, 1),
+                modifier = Modifier.clip(Shapes.segmented(0, 1)).clickable(onClick = onImportFlighty),
+                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            )
+
+            Header(R.string.settings_about)
+            ListRow(
+                icon = Icons.Rounded.Info,
+                label = stringResource(R.string.settings_version),
+                value = BuildConfig.VERSION_NAME,
+                shape = Shapes.segmented(0, 2),
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+            ListRow(
+                icon = Icons.Rounded.Description,
+                label = stringResource(R.string.settings_data_sources),
+                value = stringResource(R.string.data_sources_value),
+                shape = Shapes.segmented(1, 2),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Header(res: Int) = SectionHeader(stringResource(res), Modifier.offset(x = (-16).dp), top = 20.dp)
+
+/** Theme swatch: a circle split into the seed's primary (top), container and tertiary (bottom). */
+@Composable
+private fun Swatch(seed: ThemeSeed, label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val dark = when (LocalPrefs.current.darkMode) {
+        DarkMode.Light -> false
+        DarkMode.Dark -> true
+        DarkMode.System -> isSystemInDarkTheme()
+    }
+    val ring by animateColorAsState(if (selected) c.primary else c.surfaceContainer, FlyMotion.fastEffects(), label = "swatchRing")
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(60.dp).border(2.dp, ring, RoundedCornerShape(20.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+            if (seed == ThemeSeed.Wallpaper) {
+                Box(Modifier.fillMaxSize().clip(CircleShape).background(c.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Wallpaper, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                }
+            } else {
+                val s = seedScheme(seed, dark)
+                Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
+                    drawRect(s.primary, size = Size(size.width, size.height / 2))
+                    drawRect(s.primaryContainer, Offset(0f, size.height / 2), Size(size.width / 2, size.height / 2))
+                    drawRect(s.tertiaryContainer, Offset(size.width / 2, size.height / 2), Size(size.width / 2, size.height / 2))
+                }
+            }
+            if (selected) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(18.dp).clip(CircleShape).background(c.primary),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(13.dp)) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) c.onSurface else c.onSurfaceVariant)
+    }
+}
+
+/** Connected button group segment (outer corners round, inner corners small). */
+@Composable
+private fun Segment(label: String, icon: ImageVector, selected: Boolean, index: Int, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (selected) c.primary else c.surfaceContainerHigh, FlyMotion.fastEffects(), label = "segBg")
+    val fg by animateColorAsState(if (selected) c.onPrimary else c.onSurfaceVariant, FlyMotion.fastEffects(), label = "segFg")
+    val outer = 24.dp; val inner = 8.dp
+    val shape = if (selected) RoundedCornerShape(outer) else RoundedCornerShape(
+        topStart = if (index == 0) outer else inner, bottomStart = if (index == 0) outer else inner,
+        topEnd = if (index == 2) outer else inner, bottomEnd = if (index == 2) outer else inner,
+    )
+    Row(
+        modifier
+            .height(48.dp)
+            .clip(shape)
+            .background(bg)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (selected) Icons.Rounded.Check else icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, color = fg)
+    }
+}

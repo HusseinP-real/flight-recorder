@@ -12,7 +12,6 @@
     <string name="flights_empty_subtitle">还没有航班</string>
     <string name="flights_empty_body">点击 + 添加第一段航班。</string>
     <string name="stats_subtitle">你的飞行，一目了然</string>
-    <string name="coming_soon">即将推出</string>
 
     <string name="status_scheduled">已计划</string>
     <string name="status_on_time">准点</string>
@@ -27,7 +26,7 @@
     <string name="filter_domestic">国内</string>
     <string name="section_upcoming">即将出发</string>
     <string name="section_history_year">%1$d · 历史</string>
-    <string name="history_meta">%1$s · %2$s 公里</string>
+    <string name="history_meta">%1$s · %2$s</string>
     <plurals name="flight_count">
         <item quantity="other">%d 个航班</item>
     </plurals>
@@ -41,12 +40,14 @@
     <string name="tile_gate">登机口</string>
     <string name="tile_seat">座位</string>
     <string name="unit_km">公里</string>
+    <string name="unit_mi">英里</string>
+    <string name="distance_value">%1$s %2$s</string>
     <string name="duration_hm">%1$d小时%2$02d分</string>
     <string name="back">返回</string>
     <string name="share">分享</string>
     <string name="share_text">%1$s %2$s → %3$s · %4$s · %5$s 起飞，%6$s 到达</string>
     <string name="detail_not_found">该航班已不存在。</string>
-    <string name="distance_duration">%1$s 公里 · %2$s</string>
+    <string name="distance_duration">%1$s · %2$s</string>
     <plurals name="departs_in_days">
         <item quantity="other">%d 天后起飞</item>
     </plurals>
@@ -100,8 +101,8 @@
     <string name="field_airline">航空公司</string>
     <string name="airline_from_code">根据航班号识别</string>
     <string name="field_flight_no">航班号</string>
-    <string name="route_summary_full">%1$s 公里 · %2$s — 根据机场和时区计算</string>
-    <string name="route_summary_km">大圆距离 %1$s 公里</string>
+    <string name="route_summary_full">%1$s · %2$s — 根据机场和时区计算</string>
+    <string name="route_summary_km">大圆距离 %1$s</string>
     <string name="error_fill_fields">请填写标红的项目。航班号格式如 QF401。</string>
     <string name="error_same_airport">出发和到达不能是同一个机场。</string>
     <string name="continue_">继续</string>
@@ -161,7 +162,7 @@
     <!-- Stats -->
     <string name="stats_all_time">全部</string>
     <string name="stats_distance">飞行里程</string>
-    <string name="stats_around_earth">公里 · 绕地球 %1$s 圈</string>
+    <string name="stats_around_earth">%1$s · 绕地球 %2$s 圈</string>
     <string name="stats_flights">航班</string>
     <string name="stats_in_air">空中时长</string>
     <string name="stats_airports">机场</string>
@@ -178,7 +179,6 @@
     <string name="stats_empty">记录的航班落地后，统计会显示在这里。</string>
     <!-- Map -->
     <string name="map_routes">航线</string>
-    <string name="map_km">公里</string>
     <string name="map_zoom_in">放大</string>
     <string name="map_zoom_out">缩小</string>
     <string name="map_recenter">显示全部</string>
@@ -187,4 +187,26 @@
     <plurals name="airport_count">
         <item quantity="other">%d 个机场</item>
     </plurals>
+    <!-- Settings -->
+    <string name="settings_theme">主题</string>
+    <string name="settings_appearance">外观</string>
+    <string name="theme_wallpaper">壁纸</string>
+    <string name="theme_sky">晴空</string>
+    <string name="theme_dusk">黄昏</string>
+    <string name="theme_aurora">极光</string>
+    <string name="theme_redeye">红眼</string>
+    <string name="dark_light">浅色</string>
+    <string name="dark_dark">深色</string>
+    <string name="dark_system">跟随系统</string>
+    <string name="settings_units">单位</string>
+    <string name="settings_distance">距离</string>
+    <string name="distance_km">公里</string>
+    <string name="distance_mi">英里</string>
+    <string name="settings_time_format">时间格式</string>
+    <string name="clock_24">24 小时制</string>
+    <string name="clock_12">12 小时制</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_version">版本</string>
+    <string name="settings_data_sources">数据来源</string>
+    <string name="data_sources_value">OurAirports · Natural Earth</string>
 </resources>

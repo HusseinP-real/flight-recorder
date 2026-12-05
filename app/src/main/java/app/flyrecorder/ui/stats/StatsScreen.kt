@@ -50,6 +50,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
 import app.flyrecorder.ui.components.ChoiceChip
+import app.flyrecorder.ui.distanceUnitLabel
+import app.flyrecorder.ui.formatDistance
+import app.flyrecorder.ui.formatDistanceNumber
 import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.home.formatDuration
 import app.flyrecorder.ui.theme.FlyTheme
@@ -175,9 +178,9 @@ private fun DistanceHero(km: Long, aroundEarth: Double) {
                 style = MaterialTheme.typography.labelLarge,
                 color = c.onPrimaryContainer,
             )
-            Text(NumberFormat.getIntegerInstance().format(km), style = FlyTheme.numeric.hero, color = c.onPrimaryContainer)
+            Text(formatDistanceNumber(km), style = FlyTheme.numeric.hero, color = c.onPrimaryContainer)
             Text(
-                stringResource(R.string.stats_around_earth, "%.2f".format(aroundEarth)),
+                stringResource(R.string.stats_around_earth, distanceUnitLabel(), "%.2f".format(aroundEarth)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onPrimaryContainer,
             )
@@ -298,7 +301,7 @@ private fun RecordCard(icon: ImageVector, label: Int, record: RecordFlight, bg: 
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
             Text(stringResource(label).uppercase(), style = MaterialTheme.typography.labelMedium, color = fg)
         }
-        Text("${NumberFormat.getIntegerInstance().format(record.km)} km", style = FlyTheme.numeric.medium, color = fg)
+        Text(formatDistance(record.km), style = FlyTheme.numeric.medium, color = fg)
         Text("${record.fromIata} → ${record.toIata}", style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.8f))
     }
 }

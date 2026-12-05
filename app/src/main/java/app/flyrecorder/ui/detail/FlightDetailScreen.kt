@@ -77,7 +77,7 @@ import app.flyrecorder.ui.components.PolygonShape
 import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.components.StatusBadge
 import app.flyrecorder.ui.home.formatDuration
-import app.flyrecorder.ui.home.formatKm
+import app.flyrecorder.ui.formatDistance
 import app.flyrecorder.ui.theme.FlyTheme
 import app.flyrecorder.ui.theme.Shapes
 
@@ -287,7 +287,7 @@ private fun Hero(f: FlightDetail, modifier: Modifier = Modifier) {
                 Icon(Icons.Rounded.Flight, contentDescription = null, tint = c.primaryContainer, modifier = Modifier.size(24.dp).rotate(90f))
             }
             Text(
-                stringResource(R.string.distance_duration, formatKm(f.distanceKm), formatDuration(f.duration)),
+                stringResource(R.string.distance_duration, formatDistance(f.distanceKm), formatDuration(f.duration)),
                 style = MaterialTheme.typography.titleSmall,
                 color = ink,
             )
@@ -350,9 +350,17 @@ private fun Timeline(f: FlightDetail, modifier: Modifier = Modifier) {
 private fun Stop(time: String, zone: String, filled: Boolean, label: String, place: String, chips: List<Pair<Int, String?>>) {
     val c = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // 12-hour times: the clock digits stay big; "AM"/"上午" moves to the small line with the zone.
+        val digits = Regex("\\d{1,2}[:.]\\d{2}").find(time)?.value ?: time
+        val marker = time.replace(digits, "").trim()
         Column(Modifier.width(64.dp)) {
-            Text(time, style = FlyTheme.numeric.medium, color = c.onSurface)
-            Text(zone, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text(digits, style = FlyTheme.numeric.medium, color = c.onSurface, maxLines = 1, softWrap = false)
+            Text(
+                if (marker.isEmpty()) zone else "$marker · $zone",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
         Canvas(Modifier.padding(top = 6.dp).size(14.dp)) {
             val stroke = 3.dp.toPx()

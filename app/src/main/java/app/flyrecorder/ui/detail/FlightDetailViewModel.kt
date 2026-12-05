@@ -9,13 +9,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import app.flyrecorder.FlyApplication
+import app.flyrecorder.data.ClockFormat
 import app.flyrecorder.data.FlightRepository
+import app.flyrecorder.data.timeSkeleton
 import app.flyrecorder.ui.FlightDetailRoute
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -29,10 +34,10 @@ class FlightDetailViewModel(
     private val flightId: Long,
     private val repository: FlightRepository,
     clock: Clock,
-    formats: DetailFormats,
+    formats: Flow<DetailFormats>,
 ) : ViewModel() {
-    val state: StateFlow<DetailUiState> = combine(repository.flight(flightId), repository.flights) { flight, all ->
-        buildDetailState(flight, all, clock.instant(), clock.zone, formats)
+    val state: StateFlow<DetailUiState> = combine(repository.flight(flightId), repository.flights, formats) { flight, all, f ->
+        buildDetailState(flight, all, clock.instant(), clock.zone, f)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
 
     private val _deleted = Channel<Unit>(Channel.CONFLATED)
@@ -47,12 +52,12 @@ class FlightDetailViewModel(
     }
 
     companion object {
-        fun formats(locale: Locale = Locale.getDefault()): DetailFormats {
+        fun formats(locale: Locale = Locale.getDefault(), clock: ClockFormat = ClockFormat.H24): DetailFormats {
             fun skeleton(s: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, s), locale)
             return DetailFormats(
                 date = skeleton("EEEdMMM"),
                 fullDate = skeleton("dMMMyyyy"),
-                time = skeleton("HHmm"),
+                time = skeleton(clock.timeSkeleton()),
             )
         }
 
@@ -60,7 +65,7 @@ class FlightDetailViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as FlyApplication).container
                 val route = createSavedStateHandle().toRoute<FlightDetailRoute>()
-                FlightDetailViewModel(route.id, container.flights, container.clock, formats())
+                FlightDetailViewModel(route.id, container.flights, container.clock, container.settings.prefs.map { it.clock }.distinctUntilChanged().map { formats(clock = it) })
             }
         }
     }

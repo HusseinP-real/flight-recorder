@@ -12,7 +12,6 @@
     <string name="flights_empty_subtitle">No flights yet</string>
     <string name="flights_empty_body">Add your first flight with the + button.</string>
     <string name="stats_subtitle">Your flying, all in one place</string>
-    <string name="coming_soon">Coming soon</string>
 
     <string name="status_scheduled">Scheduled</string>
     <string name="status_on_time">On time</string>
@@ -27,7 +26,7 @@
     <string name="filter_domestic">Domestic</string>
     <string name="section_upcoming">Upcoming</string>
     <string name="section_history_year">%1$d · History</string>
-    <string name="history_meta">%1$s · %2$s km</string>
+    <string name="history_meta">%1$s · %2$s</string>
     <plurals name="flight_count">
         <item quantity="one">%d flight</item>
         <item quantity="other">%d flights</item>
@@ -43,12 +42,14 @@
     <string name="tile_gate">Gate</string>
     <string name="tile_seat">Seat</string>
     <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
+    <string name="distance_value">%1$s %2$s</string>
     <string name="duration_hm">%1$dh %2$02dm</string>
     <string name="back">Back</string>
     <string name="share">Share</string>
     <string name="share_text">%1$s %2$s → %3$s · %4$s · departs %5$s, arrives %6$s</string>
     <string name="detail_not_found">This flight no longer exists.</string>
-    <string name="distance_duration">%1$s km · %2$s</string>
+    <string name="distance_duration">%1$s · %2$s</string>
     <plurals name="departs_in_days">
         <item quantity="one">Departs in %d day</item>
         <item quantity="other">Departs in %d days</item>
@@ -104,8 +105,8 @@
     <string name="field_airline">Airline</string>
     <string name="airline_from_code">From flight no.</string>
     <string name="field_flight_no">Flight no.</string>
-    <string name="route_summary_full">%1$s km · %2$s — calculated from airports &amp; time zones</string>
-    <string name="route_summary_km">%1$s km great-circle distance</string>
+    <string name="route_summary_full">%1$s · %2$s — calculated from airports &amp; time zones</string>
+    <string name="route_summary_km">%1$s great-circle distance</string>
     <string name="error_fill_fields">Fill in the highlighted fields. Flight numbers look like QF401.</string>
     <string name="error_same_airport">From and To can\'t be the same airport.</string>
     <string name="continue_">Continue</string>
@@ -167,7 +168,7 @@
     <!-- Stats -->
     <string name="stats_all_time">All time</string>
     <string name="stats_distance">Distance flown</string>
-    <string name="stats_around_earth">km · %1$s× around the Earth</string>
+    <string name="stats_around_earth">%1$s · %2$s× around the Earth</string>
     <string name="stats_flights">Flights</string>
     <string name="stats_in_air">In the air</string>
     <string name="stats_airports">Airports</string>
@@ -184,7 +185,6 @@
     <string name="stats_empty">Your stats show up here once a logged flight has landed.</string>
     <!-- Map -->
     <string name="map_routes">Routes</string>
-    <string name="map_km">km</string>
     <string name="map_zoom_in">Zoom in</string>
     <string name="map_zoom_out">Zoom out</string>
     <string name="map_recenter">Show all</string>
@@ -194,4 +194,26 @@
         <item quantity="one">%d airport</item>
         <item quantity="other">%d airports</item>
     </plurals>
+    <!-- Settings -->
+    <string name="settings_theme">Theme</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_wallpaper">Wallpaper</string>
+    <string name="theme_sky">Sky</string>
+    <string name="theme_dusk">Dusk</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_redeye">Red-eye</string>
+    <string name="dark_light">Light</string>
+    <string name="dark_dark">Dark</string>
+    <string name="dark_system">System</string>
+    <string name="settings_units">Units</string>
+    <string name="settings_distance">Distance</string>
+    <string name="distance_km">Kilometres</string>
+    <string name="distance_mi">Miles</string>
+    <string name="settings_time_format">Time format</string>
+    <string name="clock_24">24-hour</string>
+    <string name="clock_12">12-hour</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_data_sources">Data sources</string>
+    <string name="data_sources_value">OurAirports · Natural Earth</string>
 </resources>

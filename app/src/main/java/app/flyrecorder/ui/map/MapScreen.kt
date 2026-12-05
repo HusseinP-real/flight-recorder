@@ -63,6 +63,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
 import app.flyrecorder.data.LandMask
 import app.flyrecorder.ui.components.ChoiceChip
+import app.flyrecorder.ui.LocalPrefs
+import app.flyrecorder.ui.distanceUnitLabel
+import app.flyrecorder.data.fromKm
 import app.flyrecorder.ui.stats.StatsYear
 import app.flyrecorder.ui.theme.FlyTheme
 import app.flyrecorder.ui.theme.Shapes
@@ -295,7 +298,7 @@ private fun StatsSheet(state: MapUiState, modifier: Modifier) {
             SheetStat(state.airports.size.toString(), stringResource(R.string.stats_airports), Modifier.weight(1f))
             SheetStat(state.countries.size.toString(), stringResource(R.string.stats_countries), Modifier.weight(1f))
             SheetStat(state.routes.size.toString(), stringResource(R.string.map_routes), Modifier.weight(1f))
-            SheetStat(compact.format(state.km), stringResource(R.string.map_km), Modifier.weight(1f))
+            SheetStat(compact.format(LocalPrefs.current.distance.fromKm(state.km)), distanceUnitLabel(), Modifier.weight(1f))
         }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(bottom = 120.dp),

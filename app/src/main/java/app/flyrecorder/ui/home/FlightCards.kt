@@ -34,6 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.flyrecorder.R
+import app.flyrecorder.ui.distanceUnitLabel
+import app.flyrecorder.ui.formatDistanceNumber
 import app.flyrecorder.ui.components.AirlineMark
 import app.flyrecorder.ui.components.StatusBadge
 import app.flyrecorder.ui.theme.FlyTheme
@@ -44,9 +46,6 @@ import java.time.Duration
 @Composable
 fun formatDuration(d: Duration): String =
     stringResource(R.string.duration_hm, d.toHours(), d.toMinutesPart())
-
-@Composable
-fun formatKm(km: Int): String = NumberFormat.getIntegerInstance().format(km)
 
 /** Hero card for the next upcoming flight (Figma FlightCard/Upcoming). */
 @Composable
@@ -202,8 +201,8 @@ fun FlightRow(flight: FlightItem, meta: String, shape: Shape, onClick: () -> Uni
             Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(formatKm(flight.distanceKm), style = FlyTheme.numeric.small, color = c.onSurface)
-            Text(stringResource(R.string.unit_km), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text(formatDistanceNumber(flight.distanceKm.toLong()), style = FlyTheme.numeric.small, color = c.onSurface)
+            Text(distanceUnitLabel(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
     }
 }
