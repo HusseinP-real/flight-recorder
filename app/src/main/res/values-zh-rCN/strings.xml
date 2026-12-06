@@ -182,6 +182,8 @@
     <string name="map_zoom_in">放大</string>
     <string name="map_zoom_out">缩小</string>
     <string name="map_recenter">显示全部</string>
+    <string name="map_style_countries">显示国家地图</string>
+    <string name="map_style_dots">显示点阵地图</string>
     <string name="map_empty">记录的航班落地后，航线会显示在地图上。</string>
     <string name="map_country_meta">%1$s · %2$s</string>
     <plurals name="airport_count">

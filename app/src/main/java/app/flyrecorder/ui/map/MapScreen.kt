@@ -78,7 +78,17 @@ import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
+import app.flyrecorder.data.CountryShapes
 import app.flyrecorder.data.LandMask
+import app.flyrecorder.data.MapStyle
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.flyrecorder.ui.components.ChoiceChip
 import app.flyrecorder.ui.LocalPrefs
 import app.flyrecorder.ui.distanceUnitLabel
@@ -104,11 +114,25 @@ private val HeaderHeight = 132.dp
 fun MapScreen(viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory)) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val land by viewModel.land.collectAsStateWithLifecycle()
-    MapContent(state, land, viewModel::select)
+    val countries by viewModel.countries.collectAsStateWithLifecycle()
+    val style = LocalPrefs.current.mapStyle
+    LaunchedEffect(style) { if (style == MapStyle.Countries) viewModel.loadCountriesIfNeeded() }
+    MapContent(
+        state,
+        if (style == MapStyle.Countries) MapLand.Countries(countries) else MapLand.Dots(land),
+        viewModel::select,
+        onToggleStyle = { viewModel.setMapStyle(if (style == MapStyle.Dots) MapStyle.Countries else MapStyle.Dots) },
+    )
+}
+
+/** What's drawn under the routes; null data while its asset is still loading. */
+sealed interface MapLand {
+    data class Dots(val mask: LandMask?) : MapLand
+    data class Countries(val shapes: CountryShapes?) : MapLand
 }
 
 @Composable
-fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit) {
+fun MapContent(state: MapUiState, land: MapLand, onSelect: (StatsYear) -> Unit, onToggleStyle: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
@@ -191,6 +215,11 @@ fun MapContent(state: MapUiState, land: LandMask?, onSelect: (StatsYear) -> Unit
             MapButton(Icons.Rounded.Add, R.string.map_zoom_in) { zoom(1.6) }
             MapButton(Icons.Rounded.Remove, R.string.map_zoom_out) { zoom(1 / 1.6) }
             MapButton(Icons.Rounded.CenterFocusStrong, R.string.map_recenter) { viewport = fit() }
+            MapButton(
+                if (land is MapLand.Dots) Icons.Rounded.Public else Icons.Rounded.BlurOn,
+                if (land is MapLand.Dots) R.string.map_style_countries else R.string.map_style_dots,
+                onToggleStyle,
+            )
         }
 
         StatsSheet(
@@ -211,7 +240,7 @@ private data class Area(val left: Float, val top: Float, val right: Float, val b
 @Composable
 private fun RouteCanvas(
     state: MapUiState,
-    land: LandMask?,
+    land: MapLand,
     projection: MercatorProjection,
     world: List<WorldPoint>,
     viewport: Viewport,
@@ -222,12 +251,49 @@ private fun RouteCanvas(
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelMedium.copy(color = c.onPrimaryContainer)
     val routePaths = remember(state.routes, projection) { state.routes.map { r -> r.path.map(projection::project) } }
+    val shapes = (land as? MapLand.Countries)?.shapes
+    val visitedCodes = remember(state.countries) { state.countries.map { it.countryCode }.toSet() }
+    val countryPaths by produceState<CountryPaths?>(null, shapes, projection, visitedCodes) {
+        value = shapes?.let { withContext(Dispatchers.Default) { countryPaths(it, projection, visitedCodes) } }
+    }
+    val landFill = c.surfaceContainerHighest.toArgb()
+    val visitedFill = c.primaryContainer.toArgb()
+    val border = c.outline.copy(alpha = 0.45f).toArgb()
+    val paints = remember { CountryPaints() }
     Canvas(modifier) {
         val s = viewport.scale
         fun screen(w: WorldPoint) = Offset(((w.x - viewport.center.x) * s + area.cx).toFloat(), ((viewport.center.y - w.y) * s + area.cy).toFloat())
 
+        // Filled countries, drawn in world coordinates through one matrix so panning doesn't rebuild paths.
+        val cp = countryPaths
+        if (land is MapLand.Countries && cp != null) drawIntoCanvas { canvas ->
+            val nc = canvas.nativeCanvas
+            nc.save()
+            // Only the map's own rectangle: the copies shifted by ±2π must not show past its edges.
+            val tl = screen(WorldPoint(WorldBounds.minX, WorldBounds.maxY))
+            val br = screen(WorldPoint(WorldBounds.maxX, WorldBounds.minY))
+            nc.clipRect(tl.x, tl.y, br.x, br.y)
+            nc.translate(area.cx, area.cy)
+            nc.scale(s.toFloat(), -s.toFloat())
+            nc.translate(-viewport.center.x.toFloat(), -viewport.center.y.toFloat())
+            paints.fill.color = landFill
+            paints.visited.color = visitedFill
+            paints.border.color = border
+            paints.border.strokeWidth = (0.8.dp.toPx() / s).toFloat()
+            for (shift in floatArrayOf(-2 * PI.toFloat(), 0f, 2 * PI.toFloat())) {
+                nc.save()
+                nc.translate(shift, 0f)
+                nc.drawPath(cp.land, paints.fill)
+                nc.drawPath(cp.visited, paints.visited)
+                nc.drawPath(cp.land, paints.border)
+                nc.restore()
+            }
+            nc.restore()
+        }
+
         // Dotted land on a grid anchored to the world, so dots travel with the map while panning.
-        if (land != null) {
+        val mask = (land as? MapLand.Dots)?.mask
+        if (mask != null) {
             val step = 7.dp.toPx()
             val ws = step / s
             val x0 = viewport.center.x - (area.cx) / s
@@ -242,7 +308,7 @@ private fun RouteCanvas(
                 while (gx <= x1) {
                     if (gx >= WorldBounds.minX && gx <= WorldBounds.maxX) {
                         val ll = projection.invert(WorldPoint(gx, gy))
-                        if (land.isLand(ll.lat, ll.lon)) dots += screen(WorldPoint(gx, gy))
+                        if (mask.isLand(ll.lat, ll.lon)) dots += screen(WorldPoint(gx, gy))
                     }
                     gx += ws
                 }
@@ -286,6 +352,36 @@ private fun RouteCanvas(
             drawText(text, topLeft = Offset(origin.x + pad, origin.y + 1.dp.toPx()))
         }
     }
+}
+
+private class CountryPaths(val land: android.graphics.Path, val visited: android.graphics.Path)
+
+private class CountryPaints {
+    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
+    val visited = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
+    val border = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+}
+
+/** All countries as one world-plane path, plus the ones with a visited airport as another. */
+private fun countryPaths(shapes: CountryShapes, projection: MercatorProjection, visited: Set<String>): CountryPaths {
+    val land = android.graphics.Path()
+    val hit = android.graphics.Path()
+    for (country in shapes.countries) {
+        val target = if (country.code in visited) hit else land
+        for (ring in country.rings) {
+            val pts = projection.unwrappedRing(ring)
+            target.moveTo(pts[0], pts[1])
+            var i = 2
+            while (i < pts.size) { target.lineTo(pts[i], pts[i + 1]); i += 2 }
+            target.close()
+        }
+    }
+    // Borders are stroked from [land]; visited countries need theirs too.
+    val all = android.graphics.Path(land).apply { addPath(hit) }
+    return CountryPaths(all, hit)
 }
 
 @Composable

@@ -66,6 +66,26 @@ class MercatorProjection(val centerLon: Double) {
         LatLon(Math.toDegrees(atan(sinh(w.y))), wrapLon(Math.toDegrees(w.x) + centerLon))
 }
 
+/**
+ * A ring of interleaved lon, lat degrees as world-plane x, y. x is kept continuous along the ring
+ * instead of wrapping at the view's seam, so a shape crossing it (Russia, Fiji) may run past ±π;
+ * draw it again shifted by ±2π, clipped to [WorldBounds], to show the part on the other side.
+ */
+fun MercatorProjection.unwrappedRing(ring: FloatArray): FloatArray {
+    val out = FloatArray(ring.size)
+    var x = 0.0
+    var prevLon = 0.0
+    for (i in 0 until ring.size / 2) {
+        val lon = ring[2 * i].toDouble()
+        val lat = ring[2 * i + 1].toDouble()
+        x = if (i == 0) project(LatLon(lat, lon)).x else x + Math.toRadians(wrapLon(lon - prevLon))
+        prevLon = lon
+        out[2 * i] = x.toFloat()
+        out[2 * i + 1] = mercatorY(lat.coerceIn(-MAX_LAT, MAX_LAT)).toFloat()
+    }
+    return out
+}
+
 /** Points along the great circle from [a] to [b], both ends included. */
 fun greatCircle(a: LatLon, b: LatLon, segments: Int = 48): List<LatLon> {
     fun vec(p: LatLon): DoubleArray {

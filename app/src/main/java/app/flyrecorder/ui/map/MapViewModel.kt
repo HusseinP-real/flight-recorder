@@ -9,7 +9,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.flyrecorder.FlyApplication
 import app.flyrecorder.data.Airports
 import app.flyrecorder.data.FlightRepository
+import app.flyrecorder.data.CountryShapes
 import app.flyrecorder.data.LandMask
+import app.flyrecorder.data.MapStyle
 import app.flyrecorder.ui.stats.StatsYear
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +29,8 @@ class MapViewModel(
     repository: FlightRepository,
     private val clock: Clock,
     private val loadLand: () -> LandMask,
+    private val loadCountries: () -> CountryShapes,
+    private val setStyle: suspend (MapStyle) -> Unit,
 ) : ViewModel() {
     private val selected = MutableStateFlow<StatsYear?>(null)
 
@@ -46,18 +50,46 @@ class MapViewModel(
         }
     }
 
+    private val _countries = MutableStateFlow(cachedCountries)
+    /** Country outlines for the "countries" style; read the first time that style is shown. */
+    val countries: StateFlow<CountryShapes?> = _countries.asStateFlow()
+
     fun select(year: StatsYear) {
         selected.value = year
     }
 
+    fun setMapStyle(style: MapStyle) {
+        viewModelScope.launch { setStyle(style) }
+    }
+
+    fun loadCountriesIfNeeded() {
+        if (_countries.value != null || loadingCountries) return
+        loadingCountries = true
+        viewModelScope.launch {
+            val shapes = withContext(Dispatchers.IO) { runCatching(loadCountries).getOrNull() }
+            cachedCountries = shapes
+            _countries.value = shapes
+            loadingCountries = false
+        }
+    }
+
+    private var loadingCountries = false
+
     companion object {
         @Volatile private var cachedLand: LandMask? = null
+        @Volatile private var cachedCountries: CountryShapes? = null
 
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as Application
                 val container = (app as FlyApplication).container
-                MapViewModel(container.flights, container.clock) { LandMask.read(app.assets.open("land.bin")) }
+                MapViewModel(
+                    container.flights,
+                    container.clock,
+                    loadLand = { LandMask.read(app.assets.open("land.bin")) },
+                    loadCountries = { CountryShapes.read(app.assets.open("countries.bin")) },
+                    setStyle = container.settings::setMapStyle,
+                )
             }
         }
     }

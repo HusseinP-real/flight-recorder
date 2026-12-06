@@ -17,6 +17,9 @@ enum class DistanceUnit { Km, Mi }
 
 enum class ClockFormat { H24, H12 }
 
+/** How land is drawn on the Map tab: a dotted grid, or filled countries with borders. */
+enum class MapStyle { Dots, Countries }
+
 /** App language. [System] follows the phone's language. */
 enum class AppLanguage(val tag: String?) {
     System(null), English("en-AU"), Chinese("zh-CN");
@@ -33,6 +36,7 @@ data class UserPrefs(
     val distance: DistanceUnit = DistanceUnit.Km,
     val clock: ClockFormat = ClockFormat.H24,
     val language: AppLanguage = AppLanguage.System,
+    val mapStyle: MapStyle = MapStyle.Dots,
 )
 
 const val KM_PER_MILE = 1.609344
@@ -66,6 +70,7 @@ class SettingsRepository(context: Context) {
         val distance = stringPreferencesKey("distance_unit")
         val clock = stringPreferencesKey("clock_format")
         val language = stringPreferencesKey("language")
+        val mapStyle = stringPreferencesKey("map_style")
     }
 
     val prefs: Flow<UserPrefs> = store.data.map { p ->
@@ -76,6 +81,7 @@ class SettingsRepository(context: Context) {
             distance = enumOr(p[Keys.distance], d.distance),
             clock = enumOr(p[Keys.clock], d.clock),
             language = enumOr(p[Keys.language], d.language),
+            mapStyle = enumOr(p[Keys.mapStyle], d.mapStyle),
         )
     }
 
@@ -83,6 +89,7 @@ class SettingsRepository(context: Context) {
     suspend fun setDarkMode(v: DarkMode) = store.edit { it[Keys.dark] = v.name }
     suspend fun setDistance(v: DistanceUnit) = store.edit { it[Keys.distance] = v.name }
     suspend fun setClock(v: ClockFormat) = store.edit { it[Keys.clock] = v.name }
+    suspend fun setMapStyle(v: MapStyle) = store.edit { it[Keys.mapStyle] = v.name }
 
     suspend fun setLanguage(v: AppLanguage) {
         // Mirrored to SharedPreferences: the activity needs it synchronously, before its first frame.
