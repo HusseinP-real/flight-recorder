@@ -286,4 +286,30 @@
     <string name="share_departs">Departs</string>
     <string name="share_arrives">Arrives</string>
     <string name="share_footer">Shared %1$s · times are local</string>
+    <!-- Stats v2 -->
+    <string name="stats_explore">Explore</string>
+    <string name="stats_see_all">See all</string>
+    <string name="stats_routes">Routes</string>
+    <string name="stats_flights_by_month">Flights by month</string>
+    <string name="stats_flights_by_year">Flights by year</string>
+    <string name="stats_busiest_short">Busiest: %1$s</string>
+    <string name="stats_busiest_month">Busiest month</string>
+    <string name="stats_busiest_year">Busiest year</string>
+    <string name="stats_average">Average flight</string>
+    <string name="stats_average_meta">%1$s on average</string>
+    <string name="stats_pair">%1$s · %2$s</string>
+    <string name="stats_around_earth_short">%1$s× around the Earth</string>
+    <string name="stats_each_way">%1$s each way</string>
+    <string name="stats_mostly">Mostly %1$s</string>
+    <string name="stats_more">+%1$d</string>
+    <string name="stats_sort_by">Sort by</string>
+    <string name="stats_sort_distance">Distance</string>
+    <string name="stats_sort_time">Time</string>
+    <string name="stats_share">Share of flights</string>
+    <string name="stats_rank">No. %1$d of %2$d · %3$s of flights</string>
+    <string name="stats_direction">Direction</string>
+    <string name="stats_times">%1$d×</string>
+    <string name="stats_show_all_flights">Show all %1$d flights</string>
+    <string name="stats_other">Other</string>
+    <string name="stats_not_found">Nothing flown here in this period.</string>
 </resources>

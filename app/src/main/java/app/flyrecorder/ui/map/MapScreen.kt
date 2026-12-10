@@ -46,10 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -97,7 +93,6 @@ import app.flyrecorder.ui.stats.StatsYear
 import app.flyrecorder.ui.theme.FlyTheme
 import app.flyrecorder.ui.theme.Shapes
 import java.util.Locale
-import kotlin.math.floor
 import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.min
@@ -170,7 +165,8 @@ fun MapContent(state: MapUiState, land: MapLand, onSelect: (StatsYear) -> Unit, 
             land = land,
             projection = projection,
             world = world,
-            viewport = viewport,
+            // Read only while drawing: a pan or pinch redraws the canvas without recomposing the screen.
+            viewport = { viewport },
             area = area,
             // Same keys as the viewport state: a new year makes a new state, and the gesture
             // handler must restart to move that one, not the one it captured before.
@@ -243,92 +239,97 @@ private fun RouteCanvas(
     land: MapLand,
     projection: MercatorProjection,
     world: List<WorldPoint>,
-    viewport: Viewport,
+    viewport: () -> Viewport,
     area: Area,
     modifier: Modifier,
 ) {
     val c = MaterialTheme.colorScheme
-    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Labels are measured once here, not on every frame.
+    val measurer = rememberTextMeasurer(cacheSize = 0)
     val labelStyle = MaterialTheme.typography.labelMedium.copy(color = c.onPrimaryContainer)
-    val routePaths = remember(state.routes, projection) { state.routes.map { r -> r.path.map(projection::project) } }
-    val shapes = (land as? MapLand.Countries)?.shapes
-    val visitedCodes = remember(state.countries) { state.countries.map { it.countryCode }.toSet() }
-    val countryPaths by produceState<CountryPaths?>(null, shapes, projection, visitedCodes) {
-        value = shapes?.let { withContext(Dispatchers.Default) { countryPaths(it, projection, visitedCodes) } }
+    val labels = remember(state.airports, labelStyle) { state.airports.take(12).map { measurer.measure(it.iata, labelStyle) } }
+    val routes = remember(state.routes, projection, density) {
+        state.routes.map { r -> RoutePath(worldPath(r.path.map(projection::project)), with(density) { (1.6f + 0.6f * min(r.flights, 5)).dp.toPx() }) }
     }
-    val landFill = c.surfaceContainerHighest.toArgb()
-    val visitedFill = c.primaryContainer.toArgb()
-    val border = c.outline.copy(alpha = 0.45f).toArgb()
-    val paints = remember { CountryPaints() }
-    Canvas(modifier) {
-        val s = viewport.scale
-        fun screen(w: WorldPoint) = Offset(((w.x - viewport.center.x) * s + area.cx).toFloat(), ((viewport.center.y - w.y) * s + area.cy).toFloat())
+    val shapes = (land as? MapLand.Countries)?.shapes
+    val countryLayers by produceState<CountryLayers?>(null, shapes, projection) {
+        value = shapes?.let { withContext(Dispatchers.Default) { countryLayers(it, projection) } }
+    }
+    val visitedCodes = remember(state.countries) { state.countries.map { it.countryCode }.toSet() }
+    val countryPaths = remember(countryLayers, visitedCodes) { countryLayers?.merge(visitedCodes) }
+    val paints = remember { MapPaints() }
+    paints.fill.color = c.surfaceContainerHighest.toArgb()
+    paints.visited.color = c.primaryContainer.toArgb()
+    paints.border.color = c.outline.copy(alpha = 0.45f).toArgb()
+    paints.dot.color = c.primary.copy(alpha = 0.28f).toArgb()
+    paints.route.color = c.primary.toArgb()
 
-        // Filled countries, drawn in world coordinates through one matrix so panning doesn't rebuild paths.
-        val cp = countryPaths
-        if (land is MapLand.Countries && cp != null) drawIntoCanvas { canvas ->
+    Canvas(modifier) {
+        val v = viewport()
+        val s = v.scale
+        fun screen(w: WorldPoint) = Offset(((w.x - v.center.x) * s + area.cx).toFloat(), ((v.center.y - w.y) * s + area.cy).toFloat())
+        // The part of the world plane on the canvas, inside the map's bounds.
+        val vx0 = maxOf(v.center.x - area.cx / s, WorldBounds.minX)
+        val vx1 = minOf(v.center.x + (size.width - area.cx) / s, WorldBounds.maxX)
+        val vy0 = maxOf(v.center.y - (size.height - area.cy) / s, WorldBounds.minY)
+        val vy1 = minOf(v.center.y + area.cy / s, WorldBounds.maxY)
+
+        drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
-            nc.save()
-            // Only the map's own rectangle: the copies shifted by ±2π must not show past its edges.
-            val tl = screen(WorldPoint(WorldBounds.minX, WorldBounds.maxY))
-            val br = screen(WorldPoint(WorldBounds.maxX, WorldBounds.minY))
-            nc.clipRect(tl.x, tl.y, br.x, br.y)
-            nc.translate(area.cx, area.cy)
-            nc.scale(s.toFloat(), -s.toFloat())
-            nc.translate(-viewport.center.x.toFloat(), -viewport.center.y.toFloat())
-            paints.fill.color = landFill
-            paints.visited.color = visitedFill
-            paints.border.color = border
-            paints.border.strokeWidth = (0.8.dp.toPx() / s).toFloat()
-            for (shift in floatArrayOf(-2 * PI.toFloat(), 0f, 2 * PI.toFloat())) {
+            // Draws in world coordinates: one matrix instead of rebuilding paths as the map moves.
+            fun toWorld() {
+                nc.translate(area.cx, area.cy)
+                nc.scale(s.toFloat(), -s.toFloat())
+                nc.translate(-v.center.x.toFloat(), -v.center.y.toFloat())
+            }
+
+            // Filled countries at a detail level that suits the zoom, skipping the ones off screen.
+            val merged = countryPaths
+            if (land is MapLand.Countries && merged != null) {
                 nc.save()
-                nc.translate(shift, 0f)
-                nc.drawPath(cp.land, paints.fill)
-                nc.drawPath(cp.visited, paints.visited)
-                nc.drawPath(cp.land, paints.border)
+                // Only the map's own rectangle: the copies shifted by ±2π must not show past its edges.
+                val tl = screen(WorldPoint(WorldBounds.minX, WorldBounds.maxY))
+                val br = screen(WorldPoint(WorldBounds.maxX, WorldBounds.minY))
+                nc.clipRect(tl.x, tl.y, br.x, br.y)
+                toWorld()
+                val level = merged[countryDetailLevel(s)]
+                paints.border.strokeWidth = (0.8.dp.toPx() / s).toFloat()
+                for (shift in floatArrayOf(-2 * PI.toFloat(), 0f, 2 * PI.toFloat())) {
+                    // The copies past the seam only matter when the view reaches the shapes that run over it.
+                    val b = level.bounds
+                    if (b.right + shift < vx0 || b.left + shift > vx1) continue
+                    nc.save()
+                    nc.translate(shift, 0f)
+                    nc.drawPath(level.land, paints.fill)
+                    nc.drawPath(level.visited, paints.visited)
+                    nc.drawPath(level.land, paints.border)
+                    nc.drawPath(level.visited, paints.border)
+                    nc.restore()
+                }
                 nc.restore()
             }
-            nc.restore()
-        }
 
-        // Dotted land on a grid anchored to the world, so dots travel with the map while panning.
-        val mask = (land as? MapLand.Dots)?.mask
-        if (mask != null) {
-            val step = 7.dp.toPx()
-            val ws = step / s
-            val x0 = viewport.center.x - (area.cx) / s
-            val x1 = viewport.center.x + (size.width - area.cx) / s
-            // Only inside the map's bounds: past them the grid would invert to the poles and fill forever.
-            val y0 = maxOf(viewport.center.y - (size.height - area.cy) / s, WorldBounds.minY)
-            val y1 = minOf(viewport.center.y + area.cy / s, WorldBounds.maxY)
-            val dots = ArrayList<Offset>(4096)
-            var gy = floor(y0 / ws) * ws
-            while (gy <= y1) {
-                var gx = floor(x0 / ws) * ws
-                while (gx <= x1) {
-                    if (gx >= WorldBounds.minX && gx <= WorldBounds.maxX) {
-                        val ll = projection.invert(WorldPoint(gx, gy))
-                        if (mask.isLand(ll.lat, ll.lon)) dots += screen(WorldPoint(gx, gy))
-                    }
-                    gx += ws
+            // Dotted land on a grid anchored to the world, so dots travel with the map while panning.
+            val mask = (land as? MapLand.Dots)?.mask
+            if (mask != null) {
+                val pts = landDots(vx0, vx1, vy0, vy1, 7.dp.toPx() / s, projection.centerLon, mask::isLand)
+                for (i in pts.indices step 2) {
+                    pts[i] = ((pts[i] - v.center.x) * s + area.cx).toFloat()
+                    pts[i + 1] = ((v.center.y - pts[i + 1]) * s + area.cy).toFloat()
                 }
-                gy += ws
+                paints.dot.strokeWidth = 3.dp.toPx()
+                nc.drawPoints(pts, paints.dot)
             }
-            drawPoints(dots, PointMode.Points, c.primary.copy(alpha = 0.28f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-        }
 
-        // Routes: thicker for routes flown more often.
-        state.routes.forEachIndexed { i, route ->
-            val pts = routePaths[i]
-            val path = Path()
-            var last: WorldPoint? = null
-            pts.forEach { w ->
-                val p = screen(w)
-                if (last == null || abs(w.x - last!!.x) > PI) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-                last = w
+            // Routes: thicker for routes flown more often.
+            nc.save()
+            toWorld()
+            for (r in routes) {
+                paints.route.strokeWidth = (r.widthPx / s).toFloat()
+                nc.drawPath(r.path, paints.route)
             }
-            val width = (1.6f + 0.6f * min(route.flights, 5)).dp.toPx()
-            drawPath(path, c.primary, style = Stroke(width, cap = StrokeCap.Round))
+            nc.restore()
         }
 
         // Airports, then labels for the busiest dozen.
@@ -338,9 +339,8 @@ private fun RouteCanvas(
             drawCircle(c.surface, r + 1.5.dp.toPx(), p)
             drawCircle(c.primary, r, p)
         }
-        state.airports.take(12).forEachIndexed { i, a ->
+        labels.forEachIndexed { i, text ->
             val p = screen(world[i])
-            val text = measurer.measure(a.iata, labelStyle)
             val pad = 6.dp.toPx()
             val w = text.size.width + 2 * pad
             val h = text.size.height + 2.dp.toPx()
@@ -354,34 +354,68 @@ private fun RouteCanvas(
     }
 }
 
-private class CountryPaths(val land: android.graphics.Path, val visited: android.graphics.Path)
+private class RoutePath(val path: android.graphics.Path, val widthPx: Float)
 
-private class CountryPaints {
-    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
-    val visited = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
-    val border = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
+/** A route's great-circle points as a world-plane path, broken where it crosses the view's seam. */
+private fun worldPath(points: List<WorldPoint>): android.graphics.Path {
+    val path = android.graphics.Path()
+    var last: WorldPoint? = null
+    for (w in points) {
+        val l = last
+        if (l == null || abs(w.x - l.x) > PI) path.moveTo(w.x.toFloat(), w.y.toFloat()) else path.lineTo(w.x.toFloat(), w.y.toFloat())
+        last = w
+    }
+    return path
+}
+
+private class MapPaints {
+    private fun paint(style: android.graphics.Paint.Style) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).also { it.style = style }
+    val fill = paint(android.graphics.Paint.Style.FILL)
+    val visited = paint(android.graphics.Paint.Style.FILL)
+    val border = paint(android.graphics.Paint.Style.STROKE).apply { strokeJoin = android.graphics.Paint.Join.ROUND }
+    val dot = paint(android.graphics.Paint.Style.STROKE).apply { strokeCap = android.graphics.Paint.Cap.ROUND }
+    val route = paint(android.graphics.Paint.Style.STROKE).apply {
+        strokeCap = android.graphics.Paint.Cap.ROUND
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
 }
 
-/** All countries as one world-plane path, plus the ones with a visited airport as another. */
-private fun countryPaths(shapes: CountryShapes, projection: MercatorProjection, visited: Set<String>): CountryPaths {
-    val land = android.graphics.Path()
-    val hit = android.graphics.Path()
-    for (country in shapes.countries) {
-        val target = if (country.code in visited) hit else land
-        for (ring in country.rings) {
-            val pts = projection.unwrappedRing(ring)
-            target.moveTo(pts[0], pts[1])
-            var i = 2
-            while (i < pts.size) { target.lineTo(pts[i], pts[i + 1]); i += 2 }
-            target.close()
+/** Country outlines as world-plane paths, one per country, at each of [CountryDetailTolerances]. */
+private class CountryLayers(val codes: List<String>, val levels: List<List<android.graphics.Path>>) {
+    /**
+     * Each level as two paths, not visited and visited: a few large paths draw much faster than
+     * hundreds of small ones.
+     */
+    fun merge(visited: Set<String>): List<MergedLevel> = levels.map { paths ->
+        val land = android.graphics.Path()
+        val hit = android.graphics.Path()
+        paths.forEachIndexed { i, p -> (if (codes[i] in visited) hit else land).addPath(p) }
+        val bounds = android.graphics.RectF().also { land.computeBounds(it, true) }
+        val hitBounds = android.graphics.RectF().also { hit.computeBounds(it, true) }
+        if (!hit.isEmpty) bounds.union(hitBounds)
+        MergedLevel(land, hit, bounds)
+    }
+}
+
+private class MergedLevel(val land: android.graphics.Path, val visited: android.graphics.Path, val bounds: android.graphics.RectF)
+
+private fun countryLayers(shapes: CountryShapes, projection: MercatorProjection): CountryLayers {
+    val rings = shapes.countries.map { country -> country.rings.map(projection::unwrappedRing) }
+    val levels = CountryDetailTolerances.map { tol ->
+        rings.map { country ->
+            android.graphics.Path().apply {
+                for (ring in country) {
+                    val pts = simplifyLine(ring, tol)
+                    if (pts.size < 6) continue // shrank to a line or a dot: too small to see at this zoom
+                    moveTo(pts[0], pts[1])
+                    var i = 2
+                    while (i < pts.size) { lineTo(pts[i], pts[i + 1]); i += 2 }
+                    close()
+                }
+            }
         }
     }
-    // Borders are stroked from [land]; visited countries need theirs too.
-    val all = android.graphics.Path(land).apply { addPath(hit) }
-    return CountryPaths(all, hit)
+    return CountryLayers(shapes.countries.map { it.code }, levels)
 }
 
 @Composable

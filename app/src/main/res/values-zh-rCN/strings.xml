@@ -273,4 +273,30 @@
     <string name="share_departs">出发航站楼</string>
     <string name="share_arrives">到达航站楼</string>
     <string name="share_footer">%1$s 分享 · 均为当地时间</string>
+    <!-- Stats v2 -->
+    <string name="stats_explore">探索</string>
+    <string name="stats_see_all">查看全部</string>
+    <string name="stats_routes">航线</string>
+    <string name="stats_flights_by_month">每月航班</string>
+    <string name="stats_flights_by_year">每年航班</string>
+    <string name="stats_busiest_short">最多：%1$s</string>
+    <string name="stats_busiest_month">最忙的月份</string>
+    <string name="stats_busiest_year">最忙的年份</string>
+    <string name="stats_average">平均航班</string>
+    <string name="stats_average_meta">平均 %1$s</string>
+    <string name="stats_pair">%1$s · %2$s</string>
+    <string name="stats_around_earth_short">绕地球 %1$s 圈</string>
+    <string name="stats_each_way">单程 %1$s</string>
+    <string name="stats_mostly">多为 %1$s</string>
+    <string name="stats_more">+%1$d</string>
+    <string name="stats_sort_by">排序</string>
+    <string name="stats_sort_distance">距离</string>
+    <string name="stats_sort_time">时长</string>
+    <string name="stats_share">航班占比</string>
+    <string name="stats_rank">第 %1$d / %2$d · 占航班 %3$s</string>
+    <string name="stats_direction">方向</string>
+    <string name="stats_times">%1$d 次</string>
+    <string name="stats_show_all_flights">显示全部 %1$d 个航班</string>
+    <string name="stats_other">其他</string>
+    <string name="stats_not_found">这段时间里没有相关航班。</string>
 </resources>

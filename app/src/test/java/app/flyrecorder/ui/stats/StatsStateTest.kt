@@ -67,7 +67,7 @@ class StatsStateTest {
 
     @Test fun topListsMergeDirectionsAndRankByCount() {
         val s = build()
-        assertEquals(Ranked("MEL ⇄ SYD", 3), s.topRoutes.first())
+        assertEquals(RouteRank("MEL", "SYD", 705, 3), s.topRoutes.first())
         assertEquals(Ranked("SYD", 4), s.topAirports.first())
         assertEquals(listOf(Ranked("QF", 3), Ranked("VA", 1)), s.topAirlines)
         assertEquals(listOf(Ranked("Boeing 737-800", 2), Ranked("Airbus A380-800", 1)), s.topAircraft)
@@ -97,5 +97,59 @@ class StatsStateTest {
             arrivalActual = Instant.parse("2026-03-01T21:50:00Z"),
         )
         assertEquals(Duration.ofMinutes(80), f.airTime())
+    }
+
+    @Test fun chartIsMonthsForAYearAndYearsForAllTime() {
+        val y = build(2026)
+        assertEquals(12, y.chart.size)
+        assertEquals(2, y.chart[2].flights) // March
+        assertEquals(1, y.chart[5].flights) // June
+        assertEquals(Busiest(2026, 3, 2, 1_410), y.busiest)
+        val all = build()
+        assertEquals(listOf(ChartBar(2025, 1), ChartBar(2026, 3)), all.chart)
+        assertEquals(Busiest(2026, null, 3, 2_115), all.busiest)
+    }
+
+    @Test fun moreRecords() {
+        val s = build()
+        assertEquals("LAX", s.longestTime!!.toIata)
+        assertEquals(Duration.ofMinutes(840), s.longestTime!!.duration)
+        assertEquals(Duration.ofMinutes((95 + 90 + 95 + 840) / 4), s.averageTime)
+        assertEquals(14_166 / 4, s.averageKm)
+        assertEquals(listOf(Ranked("AU", 4), Ranked("US", 1)), s.topCountries)
+    }
+
+    @Test fun breakdownSortsByTheChosenMeasure() {
+        val flown = history.take(4)
+        val byFlights = breakdown(flown, StatsKind.Airlines, { Airports[it] })
+        assertEquals(listOf("QF", "VA"), byFlights.map { it.key })
+        assertEquals(705L * 2 + 12_051, byFlights.first().km)
+        val routesByKm = breakdown(flown, StatsKind.Routes, { Airports[it] }, BreakdownSort.Distance)
+        assertEquals(listOf("LAX-SYD", "MEL-SYD"), routesByKm.map { it.key })
+        val aircraft = breakdown(flown, StatsKind.Aircraft, { Airports[it] })
+        assertEquals("Boeing 737-800", aircraft.first().label) // first spelling seen
+        assertEquals(2, aircraft.first().flights)
+    }
+
+    @Test fun routeDetailHasDirectionsAirlinesAndFlights() {
+        val d = buildStatsDetail(history, StatsYear(null), StatsKind.Routes, "MEL-SYD", now, { Airports[it] })!!
+        assertEquals(3, d.flights)
+        assertEquals(1, d.rank)
+        assertEquals(0.75, d.share, 1e-9)
+        assertEquals(listOf("SYD-MEL" to 2, "MEL-SYD" to 1), d.directions.map { it.key to it.flights })
+        assertEquals(listOf(StatsKind.Airlines, StatsKind.Aircraft), d.related.map { it.first })
+        assertEquals(listOf("QF", "VA"), d.related.first().second.map { it.key })
+        // Newest first.
+        assertEquals(Instant.parse("2026-06-01T20:00:00Z"), d.flightList.first().departureScheduled)
+    }
+
+    @Test fun countryDetailListsOnlyItsOwnAirports() {
+        val d = buildStatsDetail(history, StatsYear(null), StatsKind.Countries, "US", now, { Airports[it] })!!
+        assertEquals(1, d.flights)
+        assertEquals(listOf("LAX"), d.related.first { it.first == StatsKind.Airports }.second.map { it.key })
+    }
+
+    @Test fun detailForSomethingNotFlownIsNull() {
+        assertNull(buildStatsDetail(history, StatsYear(2025), StatsKind.Airlines, "VA", now, { Airports[it] }))
     }
 }

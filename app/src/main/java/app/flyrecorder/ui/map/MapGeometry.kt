@@ -5,6 +5,7 @@ import kotlin.math.asin
 import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -151,4 +152,78 @@ fun sheetTarget(offset: Float, velocity: Float, collapsed: Float, flingVelocity:
     velocity > flingVelocity -> collapsed
     velocity < -flingVelocity -> 0f
     else -> if (offset > collapsed / 2) collapsed else 0f
+}
+
+/**
+ * Douglas–Peucker on interleaved x, y points: drops points closer than [tolerance] to the line
+ * between the ones kept. Both ends are kept. A [tolerance] of 0 returns the points unchanged.
+ */
+fun simplifyLine(pts: FloatArray, tolerance: Float): FloatArray {
+    val n = pts.size / 2
+    if (tolerance <= 0f || n <= 2) return pts
+    val keep = BooleanArray(n)
+    keep[0] = true; keep[n - 1] = true
+    val stack = ArrayDeque<Long>()
+    stack.addLast(0L shl 32 or (n - 1).toLong())
+    val tol2 = tolerance * tolerance
+    while (stack.isNotEmpty()) {
+        val span = stack.removeLast()
+        val a = (span ushr 32).toInt(); val b = (span and 0xffffffffL).toInt()
+        val ax = pts[2 * a]; val ay = pts[2 * a + 1]
+        val dx = pts[2 * b] - ax; val dy = pts[2 * b + 1] - ay
+        val len2 = dx * dx + dy * dy
+        var far = -1; var farD = tol2
+        for (i in a + 1 until b) {
+            val px = pts[2 * i] - ax; val py = pts[2 * i + 1] - ay
+            val d = if (len2 == 0f) px * px + py * py else { val c = px * dy - py * dx; c * c / len2 }
+            if (d > farD) { farD = d; far = i }
+        }
+        if (far >= 0) {
+            keep[far] = true
+            stack.addLast(a.toLong() shl 32 or far.toLong())
+            stack.addLast(far.toLong() shl 32 or b.toLong())
+        }
+    }
+    val out = FloatArray(keep.count { it } * 2)
+    var j = 0
+    for (i in 0 until n) if (keep[i]) { out[j++] = pts[2 * i]; out[j++] = pts[2 * i + 1] }
+    return out
+}
+
+/** World-plane tolerances of the country outline detail levels, coarsest first; the last is the full data. */
+val CountryDetailTolerances = floatArrayOf(0.003f, 0.001f, 0.0003f, 0f)
+
+/** The coarsest detail level whose error stays under [pxTolerance] screen pixels at [scale] px per world unit. */
+fun countryDetailLevel(scale: Double, pxTolerance: Double = 0.75): Int {
+    val worldTolerance = pxTolerance / scale
+    return CountryDetailTolerances.indexOfFirst { it <= worldTolerance }
+}
+
+/**
+ * Centres of the land dots on a world-anchored grid with spacing [step], inside x0..x1, y0..y1, as
+ * interleaved world-plane x, y. Mercator keeps longitude a function of x and latitude a function of y,
+ * so each is worked out once per column and row instead of once per dot.
+ */
+fun landDots(
+    x0: Double, x1: Double, y0: Double, y1: Double, step: Double,
+    centerLon: Double, isLand: (lat: Double, lon: Double) -> Boolean,
+): FloatArray {
+    if (step <= 0 || x1 < x0 || y1 < y0) return FloatArray(0)
+    val gx0 = floor(x0 / step) * step
+    val cols = ((x1 - gx0) / step).toInt() + 1
+    val xs = DoubleArray(cols) { gx0 + it * step }
+    val lons = DoubleArray(cols) { wrapLon(Math.toDegrees(xs[it]) + centerLon) }
+    var out = FloatArray(2048)
+    var n = 0
+    var gy = floor(y0 / step) * step
+    while (gy <= y1) {
+        val lat = Math.toDegrees(atan(sinh(gy)))
+        for (i in 0 until cols) {
+            if (xs[i] < x0 || xs[i] > x1 || !isLand(lat, lons[i])) continue
+            if (n + 2 > out.size) out = out.copyOf(out.size * 2)
+            out[n++] = xs[i].toFloat(); out[n++] = gy.toFloat()
+        }
+        gy += step
+    }
+    return out.copyOf(n)
 }

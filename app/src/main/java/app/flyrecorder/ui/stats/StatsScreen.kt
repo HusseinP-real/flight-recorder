@@ -1,14 +1,13 @@
 package app.flyrecorder.ui.stats
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -23,15 +23,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallMade
-import androidx.compose.material.icons.automirrored.rounded.CallReceived
-import androidx.compose.material.icons.rounded.AirplaneTicket
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material.icons.rounded.FlightTakeoff
-import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.SyncAlt
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,29 +44,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.R
+import app.flyrecorder.ui.components.AirlineMark
 import app.flyrecorder.ui.components.ChoiceChip
 import app.flyrecorder.ui.distanceUnitLabel
 import app.flyrecorder.ui.formatDistance
 import app.flyrecorder.ui.formatDistanceNumber
-import app.flyrecorder.ui.components.SectionHeader
 import app.flyrecorder.ui.home.formatDuration
 import app.flyrecorder.ui.theme.FlyTheme
 import app.flyrecorder.ui.theme.Shapes
 import java.text.NumberFormat
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
-fun StatsScreen(viewModel: StatsViewModel = viewModel(factory = StatsViewModel.Factory)) {
+fun StatsScreen(
+    onOpenList: (StatsKind, StatsYear) -> Unit,
+    onOpenDetail: (StatsKind, String, StatsYear) -> Unit,
+    onOpenFlight: (Long) -> Unit,
+    viewModel: StatsViewModel = viewModel(factory = StatsViewModel.Factory),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    StatsContent(state, viewModel::select)
+    StatsContent(
+        state,
+        viewModel::select,
+        onOpenList = { onOpenList(it, state.selected) },
+        onOpenDetail = { kind, key -> onOpenDetail(kind, key, state.selected) },
+        onOpenFlight = onOpenFlight,
+    )
 }
 
 @Composable
-fun StatsContent(state: StatsUiState, onSelect: (StatsYear) -> Unit) {
+fun StatsContent(
+    state: StatsUiState,
+    onSelect: (StatsYear) -> Unit,
+    onOpenList: (StatsKind) -> Unit = {},
+    onOpenDetail: (StatsKind, String) -> Unit = { _, _ -> },
+    onOpenFlight: (Long) -> Unit = {},
+) {
     val c = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -86,7 +107,7 @@ fun StatsContent(state: StatsUiState, onSelect: (StatsYear) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(state.years, key = { it.year ?: 0 }) { y ->
-                ChoiceChip(y.year?.toString() ?: stringResource(R.string.stats_all_time), y == state.selected, onClick = { onSelect(y) })
+                ChoiceChip(yearLabel(y), y == state.selected, onClick = { onSelect(y) })
             }
         }
 
@@ -105,203 +126,322 @@ fun StatsContent(state: StatsUiState, onSelect: (StatsYear) -> Unit) {
             return@Column
         }
 
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Spacer(Modifier.height(4.dp))
-            DistanceHero(state.km, state.aroundEarth)
-            val n = NumberFormat.getIntegerInstance()
-            TileRow(
-                Tile(Icons.Rounded.FlightTakeoff, n.format(state.flights), stringResource(R.string.stats_flights)),
-                Tile(Icons.Rounded.Schedule, formatDuration(state.inAir), stringResource(R.string.stats_in_air)),
-            )
-            TileRow(
-                Tile(Icons.Rounded.Place, n.format(state.airports), stringResource(R.string.stats_airports)),
-                Tile(Icons.Rounded.AirplaneTicket, n.format(state.airlines), stringResource(R.string.stats_airlines)),
-            )
-            TileRow(
-                Tile(Icons.Rounded.Flag, n.format(state.countries), stringResource(R.string.stats_countries)),
-                Tile(Icons.Rounded.Flight, n.format(state.aircraftTypes), stringResource(R.string.stats_aircraft_types)),
-            )
+        Hero(state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+
+        StatsSectionHeader(stringResource(R.string.stats_explore))
+        Explore(state, onOpenList, Modifier.padding(horizontal = 16.dp))
+
+        if (state.topRoutes.isNotEmpty()) {
+            StatsSectionHeader(stringResource(R.string.stats_top_routes), onSeeAll = { onOpenList(StatsKind.Routes) })
+            TopRoutes(state.topRoutes, { onOpenDetail(StatsKind.Routes, it) }, Modifier.padding(horizontal = 16.dp))
         }
 
-        RankedSection(R.string.stats_top_routes, state.topRoutes, top = 24.dp)
         if (state.topAirlines.isNotEmpty()) {
-            SectionHeader(stringResource(R.string.stats_airlines), top = 24.dp)
-            AirlineColumns(state.topAirlines, Modifier.padding(horizontal = 16.dp))
+            StatsSectionHeader(stringResource(R.string.stats_airlines), onSeeAll = { onOpenList(StatsKind.Airlines) })
+            AirlineShare(state, { onOpenDetail(StatsKind.Airlines, it) }, Modifier.padding(horizontal = 16.dp))
         }
-        RankedSection(R.string.stats_top_airports, state.topAirports, top = 24.dp)
-        RankedSection(R.string.stats_top_aircraft, state.topAircraft, top = 24.dp)
 
-        if (state.longest != null) {
-            SectionHeader(stringResource(R.string.stats_records), top = 24.dp)
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val status = FlyTheme.status
-                RecordCard(
-                    Icons.AutoMirrored.Rounded.CallMade, R.string.stats_longest, state.longest,
-                    status.onTimeContainer, status.onTimeOnContainer, Modifier.weight(1f),
+        StatsSectionHeader(stringResource(R.string.stats_records))
+        Records(state, onOpenFlight, Modifier.padding(horizontal = 16.dp))
+    }
+}
+
+@Composable
+private fun Hero(state: StatsUiState, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val fg = c.onPrimaryContainer
+    Box(modifier.fillMaxWidth().clip(Shapes.Hero).background(c.primaryContainer)) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.stats_distance).uppercase(), style = MaterialTheme.typography.labelMedium, color = fg)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(formatDistanceNumber(state.km), style = FlyTheme.numeric.hero, color = fg, modifier = Modifier.alignByBaseline())
+                    Text(distanceUnitLabel(), style = MaterialTheme.typography.titleLarge, color = fg, modifier = Modifier.alignByBaseline())
+                }
+                Row(
+                    Modifier.clip(CircleShape).background(c.surface.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.Public, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.stats_around_earth_short, "%.2f".format(state.aroundEarth)), style = MaterialTheme.typography.labelLarge, color = fg)
+                }
+            }
+            HorizontalDivider(color = fg.copy(alpha = 0.15f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val n = NumberFormat.getIntegerInstance()
+                Kpi(n.format(state.flights), stringResource(R.string.stats_flights), fg, Modifier.weight(1f))
+                Kpi(formatDuration(state.inAir), stringResource(R.string.stats_in_air), fg, Modifier.weight(1.3f))
+                Kpi(n.format(state.countries), stringResource(R.string.stats_countries), fg, Modifier.weight(1f))
+            }
+            Chart(state)
+        }
+    }
+}
+
+@Composable
+private fun Chart(state: StatsUiState) {
+    val c = MaterialTheme.colorScheme
+    val fg = c.onPrimaryContainer
+    val byMonth = state.selected.year != null
+    val locale = Locale.getDefault()
+    fun label(bar: ChartBar) = if (byMonth) Month.of(bar.label).getDisplayName(TextStyle.NARROW_STANDALONE, locale) else "’" + (bar.label % 100).toString().padStart(2, '0')
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row {
+            Text(
+                stringResource(if (byMonth) R.string.stats_flights_by_month else R.string.stats_flights_by_year),
+                style = MaterialTheme.typography.labelMedium, color = fg, modifier = Modifier.weight(1f),
+            )
+            state.busiest?.let { b ->
+                val name = if (b.month != null) Month.of(b.month).getDisplayName(TextStyle.SHORT_STANDALONE, locale) else b.year.toString()
+                Text(stringResource(R.string.stats_busiest_short, name), style = MaterialTheme.typography.labelMedium, color = fg)
+            }
+        }
+        val max = state.chart.maxOf { it.flights }.coerceAtLeast(1)
+        val busiest = state.busiest?.let { it.month ?: it.year }
+        Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            state.chart.forEach { bar ->
+                val alpha = when {
+                    bar.flights == 0 -> 0.15f
+                    bar.label == busiest -> 1f
+                    else -> 0.45f
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(if (bar.flights == 0) 4.dp else 8.dp + 48.dp * bar.flights / max)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(c.primary.copy(alpha = alpha)),
                 )
-                state.shortest?.let {
-                    RecordCard(
-                        Icons.AutoMirrored.Rounded.CallReceived, R.string.stats_shortest, it,
-                        c.surfaceContainerHigh, c.onSurface, Modifier.weight(1f),
-                    )
-                } ?: Spacer(Modifier.weight(1f))
+            }
+        }
+        // Too many years to label every bar: label every other one.
+        val every = if (state.chart.size > 12) 2 else 1
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            state.chart.forEachIndexed { i, bar ->
+                Text(
+                    if (i % every == 0) label(bar) else "",
+                    style = MaterialTheme.typography.labelSmall, color = fg, textAlign = TextAlign.Center, maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DistanceHero(km: Long, aroundEarth: Double) {
+private fun Explore(state: StatsUiState, onOpen: (StatsKind) -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(Shapes.Hero)
-            .background(c.primaryContainer),
-    ) {
-        // Organic decoration in the corner, as in Figma.
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 40.dp, y = 50.dp)
-                .size(170.dp)
-                .clip(RoundedCornerShape(topStart = 90.dp, topEnd = 60.dp, bottomStart = 70.dp, bottomEnd = 80.dp))
-                .background(c.primary.copy(alpha = 0.12f)),
-        )
-        Icon(
-            Icons.Rounded.Public, contentDescription = null, tint = c.onPrimaryContainer,
-            modifier = Modifier.align(Alignment.TopEnd).padding(20.dp).size(44.dp),
-        )
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 28.dp)) {
-            Text(
-                stringResource(R.string.stats_distance).uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = c.onPrimaryContainer,
-            )
-            Text(formatDistanceNumber(km), style = FlyTheme.numeric.hero, color = c.onPrimaryContainer)
-            Text(
-                stringResource(R.string.stats_around_earth, distanceUnitLabel(), "%.2f".format(aroundEarth)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.onPrimaryContainer,
-            )
+    val n = NumberFormat.getIntegerInstance()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExploreTile(StatsKind.Airports, n.format(state.airports), stringResource(R.string.stats_airports), onOpen, Modifier.weight(1f)) {
+                val more = state.airports - state.topAirports.size.coerceAtMost(3)
+                Text(
+                    state.topAirports.take(3).joinToString(" · ") { it.label } + if (more > 0) "  " + stringResource(R.string.stats_more, more) else "",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            ExploreTile(StatsKind.Airlines, n.format(state.airlines), stringResource(R.string.stats_airlines), onOpen, Modifier.weight(1f)) {
+                Row {
+                    state.topAirlines.forEachIndexed { i, a ->
+                        AirlineMark(a.label, size = 28.dp, modifier = Modifier.offset(x = (-6 * i).dp))
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExploreTile(StatsKind.Countries, n.format(state.countries), stringResource(R.string.stats_countries), onOpen, Modifier.weight(1f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    state.topCountries.take(3).forEach {
+                        Text(
+                            it.label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    val more = state.countries - 3
+                    if (more > 0) Text(stringResource(R.string.stats_more, more), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                }
+            }
+            ExploreTile(StatsKind.Aircraft, n.format(state.aircraftTypes), stringResource(R.string.stats_aircraft_types), onOpen, Modifier.weight(1f)) {
+                state.topAircraft.firstOrNull()?.let {
+                    Text(stringResource(R.string.stats_mostly, it.label), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
 
-private data class Tile(val icon: ImageVector, val value: String, val label: String)
-
 @Composable
-private fun TileRow(a: Tile, b: Tile) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile(a, Modifier.weight(1f))
-        StatTile(b, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatTile(tile: Tile, modifier: Modifier) {
+private fun ExploreTile(
+    kind: StatsKind,
+    value: String,
+    label: String,
+    onOpen: (StatsKind) -> Unit,
+    modifier: Modifier,
+    preview: @Composable () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
     Column(
         modifier
             .clip(Shapes.Card)
             .background(c.surfaceContainerLow)
+            .clickable { onOpen(kind) }
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.tertiaryContainer),
-            contentAlignment = Alignment.Center,
-        ) { Icon(tile.icon, contentDescription = null, tint = c.onTertiaryContainer, modifier = Modifier.size(20.dp)) }
-        Spacer(Modifier.height(16.dp))
-        Text(tile.value, style = FlyTheme.numeric.large, color = c.onSurface, maxLines = 1)
-        Text(tile.label, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
+                Icon(kindIcon(kind), contentDescription = null, tint = c.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
+        Column {
+            Text(value, style = FlyTheme.numeric.large, color = c.onSurface, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, maxLines = 1)
+        }
+        Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) { preview() }
     }
 }
 
 @Composable
-private fun RankedSection(title: Int, items: List<Ranked>, top: androidx.compose.ui.unit.Dp) {
-    if (items.isEmpty()) return
-    SectionHeader(stringResource(title), meta = stringResource(R.string.stats_by_flights), top = top)
+private fun TopRoutes(routes: List<RouteRank>, onOpen: (String) -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    val max = items.maxOf { it.count }.toFloat()
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        items.forEachIndexed { i, item ->
-            Column(
+    val max = routes.maxOf { it.flights }.toFloat()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        routes.forEachIndexed { i, r ->
+            Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(Shapes.segmented(i, items.size))
-                    .background(c.surfaceContainerLow)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .clip(Shapes.segmented(i, routes.size))
+                    .background(c.surfaceContainer)
+                    .clickable { onOpen(r.key) }
+                    .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.label, style = MaterialTheme.typography.titleMedium, color = c.onSurface,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        pluralStringResource(R.plurals.flight_count, item.count, item.count),
-                        style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
-                    )
-                }
-                val fraction by animateFloatAsState(item.count / max, label = "bar")
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.15f))) {
-                    Box(
-                        Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape)
-                            .background(if (i == 0) c.primary else c.primary.copy(alpha = 0.55f)),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AirlineColumns(items: List<Ranked>, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    val palette = listOf(c.primary to c.onPrimary, c.tertiary to c.onTertiary, c.secondary to c.onSecondary, c.outline to c.surface)
-    val max = items.maxOf { it.count }.toFloat()
-    Row(
-        modifier.fillMaxWidth().height(190.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        items.forEachIndexed { i, item ->
-            val (bg, fg) = palette[i % palette.size]
-            val fraction by animateFloatAsState(item.count / max, label = "column")
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(item.count.toString(), style = FlyTheme.numeric.medium, color = c.onSurface)
-                Spacer(Modifier.height(6.dp))
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height((36 + 114 * fraction).dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(bg),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Text(item.label, style = MaterialTheme.typography.labelLarge, color = fg, modifier = Modifier.padding(bottom = 10.dp))
+                    Modifier.size(32.dp).clip(CircleShape).background(if (i == 0) c.primary else c.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) { Text((i + 1).toString(), style = MaterialTheme.typography.labelLarge, color = if (i == 0) c.onPrimary else c.onSurfaceVariant) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(r.a, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                        Icon(Icons.Rounded.SyncAlt, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        Text(r.b, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                    }
+                    ShareBar(r.flights / max, if (i == 0) c.primary else c.primary.copy(alpha = 0.55f))
+                    Text(stringResource(R.string.stats_each_way, formatDistance(r.km)), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(r.flights.toString(), style = FlyTheme.numeric.small, color = c.onSurface)
+                    Text(stringResource(R.string.stats_flights), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         }
-        // Keep four slots so one or two airlines don't stretch into a wall.
-        repeat(4 - items.size.coerceAtMost(4)) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun RecordCard(icon: ImageVector, label: Int, record: RecordFlight, bg: Color, fg: Color, modifier: Modifier) {
+private fun AirlineShare(state: StatsUiState, onOpen: (String) -> Unit, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val palette = sharePalette()
+    val shown = state.topAirlines
+    val other = state.flights - shown.sumOf { it.count }
+    Column(
+        modifier.fillMaxWidth().clip(Shapes.Card).background(c.surfaceContainerLow).padding(top = 20.dp, bottom = 8.dp),
+    ) {
+        StackedBar(
+            shown.mapIndexed { i, a -> a.count to palette[i % palette.size] } + (other to c.outlineVariant),
+            Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        shown.forEachIndexed { i, a ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(a.label) }.padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AirlineMark(a.label, size = 36.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(itemTitle(StatsKind.Airlines, a.label), style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(pluralStringResource(R.plurals.flight_count, a.count, a.count), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                }
+                Box(Modifier.size(10.dp).clip(CircleShape).background(palette[i % palette.size]))
+                Text(percent(a.count, state.flights), style = FlyTheme.numeric.small, color = c.onSurface, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+            }
+        }
+    }
+}
+
+fun percent(part: Int, total: Int): String = if (total == 0) "0%" else "${Math.round(part * 100.0 / total)}%"
+
+@Composable
+private fun Records(state: StatsUiState, onOpenFlight: (Long) -> Unit, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val locale = Locale.getDefault()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.longest?.let { r ->
+                RecordCard(
+                    Icons.Rounded.NorthEast, stringResource(R.string.stats_longest), formatDistance(r.km),
+                    "${r.fromIata} → ${r.toIata} · ${formatDuration(r.duration)}",
+                    c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f),
+                ) { onOpenFlight(r.id) }
+            }
+            state.shortest?.let { r ->
+                RecordCard(
+                    Icons.Rounded.SouthWest, stringResource(R.string.stats_shortest), formatDistance(r.km),
+                    "${r.fromIata} → ${r.toIata} · ${formatDuration(r.duration)}",
+                    c.surfaceContainerLow, c.onSurface, Modifier.weight(1f),
+                ) { onOpenFlight(r.id) }
+            } ?: Spacer(Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.busiest?.let { b ->
+                RecordCard(
+                    Icons.Rounded.Event,
+                    stringResource(if (b.month != null) R.string.stats_busiest_month else R.string.stats_busiest_year),
+                    if (b.month != null) Month.of(b.month).getDisplayName(TextStyle.FULL_STANDALONE, locale) else b.year.toString(),
+                    stringResource(R.string.stats_pair, pluralStringResource(R.plurals.flight_count, b.flights, b.flights), formatDistance(b.km)),
+                    c.surfaceContainerLow, c.onSurface, Modifier.weight(1f), null,
+                )
+            }
+            RecordCard(
+                Icons.Rounded.Schedule, stringResource(R.string.stats_average), formatDuration(state.averageTime),
+                stringResource(R.string.stats_average_meta, formatDistance(state.averageKm)),
+                c.surfaceContainerLow, c.onSurface, Modifier.weight(1f), null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordCard(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    sub: String,
+    bg: Color,
+    fg: Color,
+    modifier: Modifier,
+    onClick: (() -> Unit)?,
+) {
     Column(
         modifier
             .clip(Shapes.Card)
             .background(bg)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-            Text(stringResource(label).uppercase(), style = MaterialTheme.typography.labelMedium, color = fg)
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(formatDistance(record.km), style = FlyTheme.numeric.medium, color = fg)
-        Text("${record.fromIata} → ${record.toIata}", style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1)
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

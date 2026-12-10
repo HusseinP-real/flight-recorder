@@ -52,7 +52,11 @@ import androidx.navigation.toRoute
 import app.flyrecorder.ui.importer.ImportScreen
 import app.flyrecorder.ui.map.MapScreen
 import app.flyrecorder.ui.settings.SettingsScreen
+import app.flyrecorder.ui.stats.StatsDetailScreen
+import app.flyrecorder.ui.stats.StatsKind
+import app.flyrecorder.ui.stats.StatsListScreen
 import app.flyrecorder.ui.stats.StatsScreen
+import app.flyrecorder.ui.stats.StatsYear
 import kotlinx.serialization.Serializable
 import app.flyrecorder.ui.share.ShareFlightScreen
 
@@ -65,6 +69,9 @@ import app.flyrecorder.ui.share.ShareFlightScreen
 @Serializable data class FlightDetailRoute(val id: Long)
 @Serializable data class EditFlightRoute(val id: Long)
 @Serializable data class ShareFlightRoute(val id: Long)
+/** [kind] is a [StatsKind] name; [year] null = all time. */
+@Serializable data class StatsListRoute(val kind: String, val year: Int?)
+@Serializable data class StatsDetailRoute(val kind: String, val key: String, val year: Int?)
 
 private val tabRoutes = listOf(FlightsRoute, StatsRoute, MapRoute)
 
@@ -106,7 +113,30 @@ fun AppRoot() {
                     viewModel = viewModel(factory = AddFlightViewModel.editFactory(id)),
                 )
             }
-            composable<StatsRoute> { StatsScreen() }
+            composable<StatsRoute> {
+                StatsScreen(
+                    onOpenList = { kind, year -> nav.navigate(StatsListRoute(kind.name, year.year)) },
+                    onOpenDetail = { kind, key, year -> nav.navigate(StatsDetailRoute(kind.name, key, year.year)) },
+                    onOpenFlight = { id -> nav.navigate(FlightDetailRoute(id)) },
+                )
+            }
+            composable<StatsListRoute> { entry ->
+                val r = entry.toRoute<StatsListRoute>()
+                StatsListScreen(
+                    StatsKind.valueOf(r.kind), StatsYear(r.year),
+                    onBack = { nav.popBackStack() },
+                    onOpen = { key -> nav.navigate(StatsDetailRoute(r.kind, key, r.year)) },
+                )
+            }
+            composable<StatsDetailRoute> { entry ->
+                val r = entry.toRoute<StatsDetailRoute>()
+                StatsDetailScreen(
+                    StatsKind.valueOf(r.kind), r.key, StatsYear(r.year),
+                    onBack = { nav.popBackStack() },
+                    onOpenDetail = { kind, key -> nav.navigate(StatsDetailRoute(kind.name, key, r.year)) },
+                    onOpenFlight = { id -> nav.navigate(FlightDetailRoute(id)) },
+                )
+            }
             composable<MapRoute> { MapScreen() }
             composable<AddFlightRoute> {
                 AddFlightScreen(
