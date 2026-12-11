@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.flyrecorder.BuildConfig
 import app.flyrecorder.R
+import app.flyrecorder.data.online.OnlineAiPrefs
 import app.flyrecorder.data.ClockFormat
 import app.flyrecorder.data.AppLanguage
 import androidx.compose.material3.RadioButton
@@ -89,6 +90,7 @@ import app.flyrecorder.ui.theme.seedScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Screenshot
@@ -100,6 +102,7 @@ import app.flyrecorder.data.scan.OnDeviceModelStatus
 fun SettingsScreen(
     onBack: () -> Unit,
     onImportFlighty: () -> Unit,
+    onOnlineAi: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val prefs = LocalPrefs.current
@@ -266,6 +269,8 @@ fun SettingsScreen(
                 modelStatus = modelStatus,
                 selectedText = selectedText,
                 boardingPassScanner = prefs.boardingPassScanner,
+                onlineAi = prefs.onlineAi,
+                onOnlineAi = onOnlineAi,
                 onModelClick = { showModelInfo = true },
                 onSelectedText = viewModel::setSelectedText,
                 onBoardingPassScanner = viewModel::setBoardingPassScanner,
@@ -335,12 +340,14 @@ fun SettingsScreen(
     }
 }
 
-/** Settings → Import from pictures (Figma 75:1235). Online AI joins this group in a later step. */
+/** Settings → Import from pictures (Figma 75:1235). */
 @Composable
 private fun ImportFromPictures(
     modelStatus: OnDeviceModelStatus,
     selectedText: Boolean,
     boardingPassScanner: Boolean,
+    onlineAi: OnlineAiPrefs,
+    onOnlineAi: () -> Unit,
     onModelClick: () -> Unit,
     onSelectedText: (Boolean) -> Unit,
     onBoardingPassScanner: (Boolean) -> Unit,
@@ -353,7 +360,7 @@ private fun ImportFromPictures(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 2.dp)
-            .clip(Shapes.segmented(0, 4))
+            .clip(Shapes.segmented(0, 5))
             .background(c.surfaceContainer)
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -374,23 +381,30 @@ private fun ImportFromPictures(
         icon = Icons.Rounded.Memory,
         label = stringResource(R.string.on_device_models),
         value = modelStatusLabel(modelStatus),
-        shape = Shapes.segmented(1, 4),
-        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 4)).clickable(onClick = onModelClick),
+        shape = Shapes.segmented(1, 5),
+        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 5)).clickable(onClick = onModelClick),
+    )
+    ListRow(
+        icon = Icons.Rounded.Cloud,
+        label = stringResource(R.string.online_ai),
+        value = onlineRowValue(onlineAi, onlineAi.provider in rememberOnlineKeysSaved()),
+        shape = Shapes.segmented(2, 5),
+        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(2, 5)).clickable(onClick = onOnlineAi),
     )
     ListRow(
         icon = Icons.Rounded.TextFields,
         label = stringResource(R.string.selected_text_setting),
         value = if (selectedText) on else off,
-        shape = Shapes.segmented(2, 4),
-        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(2, 4))
+        shape = Shapes.segmented(3, 5),
+        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(3, 5))
             .toggleable(value = selectedText, role = Role.Switch, onValueChange = onSelectedText),
     )
     ListRow(
         icon = Icons.Rounded.QrCodeScanner,
         label = stringResource(R.string.boarding_pass_scanner_setting),
         value = if (boardingPassScanner) on else off,
-        shape = Shapes.segmented(3, 4),
-        modifier = Modifier.clip(Shapes.segmented(3, 4))
+        shape = Shapes.segmented(4, 5),
+        modifier = Modifier.clip(Shapes.segmented(4, 5))
             .toggleable(value = boardingPassScanner, role = Role.Switch, onValueChange = onBoardingPassScanner),
     )
     Row(
@@ -398,7 +412,7 @@ private fun ImportFromPictures(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp).offset(y = 1.dp))
-        Text(stringResource(R.string.import_pictures_privacy), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        Text(privacyNoteText(onlineAi, settings = true), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
     }
 }
 

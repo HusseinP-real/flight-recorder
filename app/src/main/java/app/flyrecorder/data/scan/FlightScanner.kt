@@ -1,7 +1,18 @@
 package app.flyrecorder.data.scan
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.util.Base64
+import app.flyrecorder.data.online.OnlineConfig
+import app.flyrecorder.data.online.OnlineError
+import app.flyrecorder.data.online.OnlinePolicy
+import app.flyrecorder.data.online.OnlineProtocol
+import app.flyrecorder.data.online.OnlineReader
+import app.flyrecorder.data.online.OnlineResult
+import app.flyrecorder.data.online.displayName
+import java.io.ByteArrayOutputStream
 import android.net.Uri
 import app.flyrecorder.data.Airports
 import app.flyrecorder.data.FlightEntity
@@ -60,6 +71,15 @@ sealed interface ScanProgress {
         val usesModel: Boolean = false,
     ) : ScanProgress
 
+    /** The phone is done; the picture (or text) is now with the online model. */
+    data class AskingOnline(
+        val provider: String,
+        /** The phone found something already (then this is "every time" mode or a check). */
+        val localFound: Boolean,
+        val readUnitCount: Int,
+        val boxes: List<OcrBox>,
+    ) : ScanProgress
+
     data class Finished(
         val source: ImportSourceKind,
         val rawText: String,
@@ -67,6 +87,10 @@ sealed interface ScanProgress {
         val imageWidth: Int = 0,
         val imageHeight: Int = 0,
         val usedModel: Boolean = false,
+        /** Which online model was asked, if any. */
+        val online: String? = null,
+        /** Set when the online model was asked and failed; the result is then the phone's own. */
+        val onlineError: OnlineError? = null,
     ) : ScanProgress
 
     data object Unreadable : ScanProgress
@@ -81,6 +105,9 @@ class FlightScanner(
     private val lookup: FlightLookup,
     private val clock: Clock,
     private val onDevice: OnDeviceModel,
+    private val online: OnlineReader,
+    /** Online AI settings with the key, or null when it's off or not set up. Read per scan. */
+    private val onlineConfig: suspend () -> OnlineConfig?,
 ) {
     private val barcodeScanner by lazy {
         BarcodeScanning.getClient(
@@ -172,7 +199,7 @@ class FlightScanner(
             ),
         )
 
-        val parsed = mergeModel(
+        val local = mergeModel(
             ScreenshotParser.parse(
                 lines = mergedLines,
                 entities = entities,
@@ -183,17 +210,84 @@ class FlightScanner(
             ),
             nano, today, existingFlights,
         )
+
+        // 4. Online AI with the user's key, when it's on and (in "only when needed") the phone found nothing.
+        val config = onlineConfig()
+        var result = local
+        var onlineError: OnlineError? = null
+        if (OnlinePolicy.shouldAsk(config, local)) {
+            config!!
+            emit(ScanProgress.AskingOnline(config.displayName, local.candidates.isNotEmpty(), preCheck.readUnitCount, boxes))
+            val jpeg = encodeForUpload(uri)
+            val asked = askOnline(config, today, rawText, jpeg, local, existingFlights)
+            result = asked.first
+            onlineError = asked.second
+        }
         emit(
             ScanProgress.Finished(
                 source = ImportSourceKind.Screenshot,
                 rawText = rawText,
-                result = parsed,
+                result = result,
                 imageWidth = image.width,
                 imageHeight = image.height,
                 usedModel = !nano.isNullOrEmpty(),
+                online = config?.takeIf { OnlinePolicy.shouldAsk(it, local) }?.displayName,
+                onlineError = onlineError,
             ),
         )
     }.flowOn(Dispatchers.Default)
+
+    /**
+     * Sends [ocrText] (and the picture, if any) to the online model and folds its flights into
+     * [local] the same way as Gemini Nano's, except that values needn't appear in the phone's OCR text.
+     */
+    private suspend fun askOnline(
+        config: OnlineConfig,
+        today: LocalDate,
+        ocrText: String,
+        jpegBase64: String?,
+        local: ScanParseResult,
+        existingFlights: List<FlightEntity>,
+    ): Pair<ScanParseResult, OnlineError?> {
+        val answer = when (val r = online.read(config, today, ocrText.ifBlank { null }, jpegBase64)) {
+            is OnlineResult.Ok -> r.value
+            is OnlineResult.Failed -> return local to r.error
+        }
+        val flights = NanoResultValidator.parse(answer, ocrText, today, airports = { Airports[it] }, requireEvidence = false)
+            ?: return local to OnlineError.BadAnswer
+        val merged = NanoMerge.merge(
+            rules = local,
+            nano = flights,
+            referenceDate = today,
+            airports = { Airports[it] },
+            existingFlights = existingFlights,
+            cachedLookup = lookup::peekCached,
+            kind = UncertaintyKind.ReadOnlineCheck,
+            idPrefix = "online",
+        )
+        return merged to null
+    }
+
+    /**
+     * The picture as a JPEG for upload: at most [OnlineProtocol.MAX_IMAGE_EDGE] on the long edge,
+     * turned upright, and re-encoded (which also drops EXIF data such as location).
+     */
+    private suspend fun encodeForUpload(uri: Uri): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val source = ImageDecoder.createSource(app.contentResolver, uri)
+            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val w = info.size.width
+                val h = info.size.height
+                val scale = minOf(1f, OnlineProtocol.MAX_IMAGE_EDGE.toFloat() / maxOf(w, h))
+                decoder.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            bitmap.recycle()
+            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        }.getOrNull()
+    }
 
     /** Checks AICore once and loads Gemini Nano early, so the first picture doesn't wait for it. */
     fun prepareModel() {
@@ -213,7 +307,7 @@ class FlightScanner(
     /** Nano's flights for [text], already checked against the text, or null if it didn't answer usefully. */
     private suspend fun askModel(text: String, today: LocalDate): List<NanoFlight>? {
         val answer = onDevice.structure(text, today) ?: return null
-        return NanoResultValidator.parse(answer, text, today) { Airports[it] }
+        return NanoResultValidator.parse(answer, text, today, airports = { Airports[it] })
     }
 
     private fun mergeModel(
@@ -254,7 +348,11 @@ class FlightScanner(
         )
     }
 
-    suspend fun scanText(text: String, existingFlights: List<FlightEntity>): ScanProgress.Finished {
+    suspend fun scanText(
+        text: String,
+        existingFlights: List<FlightEntity>,
+        onAskingOnline: (provider: String) -> Unit = {},
+    ): ScanProgress.Finished {
         val bcbp = scanBcbp(text.trim(), existingFlights)
         if (bcbp != null) {
             return ScanProgress.Finished(ImportSourceKind.BoardingPass, text.trim(), bcbp)
@@ -267,7 +365,7 @@ class FlightScanner(
             val nano = async { if (usesModel) askModel(text, today) else null }
             extractEntities(text, includeChinese = hasCjk) to nano.await()
         }
-        val parsed = mergeModel(
+        val local = mergeModel(
             ScreenshotParser.parse(
                 lines = lines,
                 entities = entities,
@@ -278,7 +376,17 @@ class FlightScanner(
             ),
             nano, today, existingFlights,
         )
-        return ScanProgress.Finished(ImportSourceKind.SelectedText, text, parsed, usedModel = !nano.isNullOrEmpty())
+        val config = onlineConfig()
+        if (!OnlinePolicy.shouldAsk(config, local)) {
+            return ScanProgress.Finished(ImportSourceKind.SelectedText, text, local, usedModel = !nano.isNullOrEmpty())
+        }
+        config!!
+        onAskingOnline(config.displayName)
+        val (result, error) = askOnline(config, today, text, null, local, existingFlights)
+        return ScanProgress.Finished(
+            ImportSourceKind.SelectedText, text, result,
+            usedModel = !nano.isNullOrEmpty(), online = config.displayName, onlineError = error,
+        )
     }
 
     private suspend fun loadInputImage(uri: Uri): InputImage? = withContext(Dispatchers.IO) {

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
@@ -143,6 +144,15 @@ fun PictureImportScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
+    // Activity context, so the message follows the app's language.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val onlineFailure by vm.onlineFailure.collectAsStateWithLifecycle()
+    LaunchedEffect(onlineFailure) {
+        val (name, error) = onlineFailure ?: return@LaunchedEffect
+        val reason = app.flyrecorder.ui.settings.onlineErrorText(context, error, name)
+        android.widget.Toast.makeText(context, context.getString(R.string.online_failed_toast, name, reason), android.widget.Toast.LENGTH_LONG).show()
+        vm.onlineFailureShown()
+    }
 
     val repickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.startFromImage(uri)
@@ -347,28 +357,49 @@ private fun ReadingContent(state: PictureImportUiState.Reading) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val online = r.onlineProvider
+            if (online != null) {
+                // Figma 78:1453: the phone has had its go; now the online model is reading.
+                StepRow(
+                    status = ReadingStepStatus.Done,
+                    title = stringResource(R.string.scan_step_read_on_phone),
+                    subtitle = if (r.localFound) {
+                        stringResource(R.string.scan_step_phone_checking)
+                    } else {
+                        stringResource(R.string.scan_step_phone_none)
+                    },
+                    shape = Shapes.segmented(0, 3),
+                )
+                StepRow(
+                    status = ReadingStepStatus.Active,
+                    title = stringResource(R.string.scan_step_asking, online),
+                    subtitle = stringResource(R.string.scan_step_sent_with_key),
+                    shape = Shapes.segmented(1, 3),
+                )
+            } else {
+                StepRow(
+                    status = r.step1,
+                    title = stringResource(R.string.scan_step_read_text),
+                    subtitle = if (r.step1 == ReadingStepStatus.Done && r.readUnitCount > 0) {
+                        pluralStringResource(
+                            if (r.hasCjk) R.plurals.scan_chars_count else R.plurals.scan_words_count,
+                            r.readUnitCount,
+                            r.readUnitCount,
+                        )
+                    } else null,
+                    shape = Shapes.segmented(0, 3),
+                )
+                StepRow(
+                    status = r.step2,
+                    title = stringResource(R.string.scan_step_finding),
+                    subtitle = if (r.step2 != ReadingStepStatus.Pending && r.flightCount > 0) {
+                        pluralStringResource(R.plurals.scan_flight_numbers_count, r.flightCount, r.flightCount)
+                    } else null,
+                    shape = Shapes.segmented(1, 3),
+                )
+            }
             StepRow(
-                status = r.step1,
-                title = stringResource(R.string.scan_step_read_text),
-                subtitle = if (r.step1 == ReadingStepStatus.Done && r.readUnitCount > 0) {
-                    pluralStringResource(
-                        if (r.hasCjk) R.plurals.scan_chars_count else R.plurals.scan_words_count,
-                        r.readUnitCount,
-                        r.readUnitCount,
-                    )
-                } else null,
-                shape = Shapes.segmented(0, 3),
-            )
-            StepRow(
-                status = r.step2,
-                title = stringResource(R.string.scan_step_finding),
-                subtitle = if (r.step2 != ReadingStepStatus.Pending && r.flightCount > 0) {
-                    pluralStringResource(R.plurals.scan_flight_numbers_count, r.flightCount, r.flightCount)
-                } else null,
-                shape = Shapes.segmented(1, 3),
-            )
-            StepRow(
-                status = r.step3,
+                status = if (online != null) ReadingStepStatus.Pending else r.step3,
                 title = stringResource(R.string.scan_step_matching),
                 subtitle = null,
                 shape = Shapes.segmented(2, 3),
@@ -383,9 +414,18 @@ private fun ReadingContent(state: PictureImportUiState.Reading) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Rounded.Memory, contentDescription = null, tint = c.onTertiaryContainer, modifier = Modifier.size(18.dp))
+            Icon(
+                if (r.onlineProvider != null) Icons.Rounded.Cloud else Icons.Rounded.Memory,
+                contentDescription = null,
+                tint = c.onTertiaryContainer,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
-                stringResource(if (r.usesModel) R.string.scan_on_this_phone_nano else R.string.scan_on_this_phone),
+                when {
+                    r.onlineProvider != null -> stringResource(R.string.scan_online_chip, r.onlineProvider)
+                    r.usesModel -> stringResource(R.string.scan_on_this_phone_nano)
+                    else -> stringResource(R.string.scan_on_this_phone)
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = c.onTertiaryContainer,
             )
@@ -829,6 +869,7 @@ private fun warningMessage(kind: UncertaintyKind?, flightNumber: String): String
     UncertaintyKind.TimeMissingCheck -> stringResource(R.string.scan_warn_time_missing)
     UncertaintyKind.RouteMissingCheck -> stringResource(R.string.scan_warn_route_missing)
     UncertaintyKind.ReadByModelCheck -> stringResource(R.string.scan_warn_read_by_model)
+    UncertaintyKind.ReadOnlineCheck -> stringResource(R.string.scan_warn_read_online)
     null -> null
 }
 

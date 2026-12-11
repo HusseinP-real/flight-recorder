@@ -19,6 +19,7 @@ import app.flyrecorder.data.FlightRepository
 import app.flyrecorder.data.scan.FlightScanner
 import app.flyrecorder.data.scan.FoundBit
 import app.flyrecorder.data.scan.ScanProgress
+import app.flyrecorder.data.online.OnlineError
 import app.flyrecorder.ui.add.FlightDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,6 +78,11 @@ class PictureImportViewModel(
         PictureImportUiState.Reading(ReadingUiState()),
     )
     val state: StateFlow<PictureImportUiState> = _state.asStateFlow()
+
+    /** The online model was asked and failed (provider name, reason); shown once by the screen. */
+    private val _onlineFailure = MutableStateFlow<Pair<String, OnlineError>?>(null)
+    val onlineFailure: StateFlow<Pair<String, OnlineError>?> = _onlineFailure.asStateFlow()
+    fun onlineFailureShown() { _onlineFailure.value = null }
 
     private val _events = Channel<ImportNavEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -158,6 +164,24 @@ class PictureImportViewModel(
                             imageHeight = previewHeight,
                         )
                     }
+                    is ScanProgress.AskingOnline -> {
+                        _state.value = PictureImportUiState.Reading(
+                            reading = ReadingUiState(
+                                source = ImportSourceKind.Screenshot,
+                                progress = 0.7f,
+                                step1 = ReadingStepStatus.Done,
+                                step2 = ReadingStepStatus.Active,
+                                step3 = ReadingStepStatus.Pending,
+                                readUnitCount = progress.readUnitCount,
+                                boxes = progress.boxes,
+                                onlineProvider = progress.provider,
+                                localFound = progress.localFound,
+                            ),
+                            preview = previewBitmap,
+                            imageWidth = previewWidth,
+                            imageHeight = previewHeight,
+                        )
+                    }
                     is ScanProgress.Finished -> finishScan(progress)
                     ScanProgress.Unreadable -> _state.value = PictureImportUiState.Unreadable
                 }
@@ -209,12 +233,17 @@ class PictureImportViewModel(
             }
             val existing = repository.flights.first()
             cachedExisting = existing
-            val finished = scanner.scanText(text, existing)
+            val finished = scanner.scanText(text, existing) { provider ->
+                (_state.value as? PictureImportUiState.Reading)?.let { r ->
+                    _state.value = r.copy(reading = r.reading.copy(onlineProvider = provider, progress = 0.7f))
+                }
+            }
             finishScan(finished)
         }
     }
 
     private fun finishScan(progress: ScanProgress.Finished) {
+        progress.onlineError?.let { e -> _onlineFailure.value = progress.online.orEmpty() to e }
         val r = progress.result
         if (r.candidates.isEmpty()) {
             _state.value = PictureImportUiState.NoFlight(

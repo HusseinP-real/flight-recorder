@@ -9,6 +9,10 @@ import app.flyrecorder.data.SettingsRepository
 import app.flyrecorder.data.lookup.FlightLookup
 import app.flyrecorder.data.scan.FlightScanner
 import app.flyrecorder.data.scan.OnDeviceModel
+import app.flyrecorder.data.online.KeyVault
+import app.flyrecorder.data.online.OnlinePolicy
+import app.flyrecorder.data.online.OnlineReader
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +27,11 @@ class AppContainer(app: Application) {
     val settings = SettingsRepository(app)
     val lookup = FlightLookup(BuildConfig.AVIATIONSTACK_KEY)
     val onDeviceModel = OnDeviceModel(clock)
-    val scanner = FlightScanner(app, lookup, clock, onDeviceModel)
+    val keyVault = KeyVault(app)
+    val onlineReader = OnlineReader()
+    val scanner = FlightScanner(app, lookup, clock, onDeviceModel, onlineReader) {
+        settings.prefs.first().onlineAi.let { p -> OnlinePolicy.configFor(p, keyVault.get(p.provider)) }
+    }
 }
 
 class FlyApplication : Application() {

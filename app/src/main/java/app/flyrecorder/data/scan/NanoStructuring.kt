@@ -69,12 +69,17 @@ object NanoResultValidator {
      * The flights in the model's [answer], or null when the answer is not the JSON we asked for
      * (then the whole answer is thrown away). Single fields that fail a check are dropped; a flight
      * whose number isn't in [ocrText] is dropped.
+     *
+     * With [requireEvidence] off (online models, which saw the picture itself when the phone's OCR
+     * may have read little), values only have to be well-formed; everything they add is still shown
+     * as uncertain on the review page.
      */
     fun parse(
         answer: String,
         ocrText: String,
         referenceDate: LocalDate,
         airports: (String) -> Airport?,
+        requireEvidence: Boolean = true,
     ): List<NanoFlight>? {
         val start = answer.indexOf('{')
         val end = answer.lastIndexOf('}')
@@ -86,7 +91,7 @@ object NanoResultValidator {
         val upper = ocrText.uppercase()
         return list.asSequence()
             .map { it as JsonObject }
-            .mapNotNull { checkFlight(it, ocrText, upper, referenceDate, airports) }
+            .mapNotNull { checkFlight(it, ocrText, upper, referenceDate, airports, requireEvidence) }
             .distinctBy { it.code to it.date }
             .take(MAX_FLIGHTS)
             .toList()
@@ -98,29 +103,31 @@ object NanoResultValidator {
         upper: String,
         referenceDate: LocalDate,
         airports: (String) -> Airport?,
+        requireEvidence: Boolean,
     ): NanoFlight? {
         val code = o.str("flightNumber")?.let(::parseFlightCode) ?: return null
-        if (!Regex("(?<![A-Z0-9])${code.airline}\\s?0*${code.number}(?![0-9])").containsMatchIn(upper)) return null
+        if (requireEvidence && !Regex("(?<![A-Z0-9])${code.airline}\\s?0*${code.number}(?![0-9])").containsMatchIn(upper)) return null
         val from = o.str("from")?.uppercase()?.takeIf { iataRegex.matches(it) }?.let(airports)
         val to = o.str("to")?.uppercase()?.takeIf { iataRegex.matches(it) }?.let(airports)
         val (f, t) = if (from != null && to != null && from.iata == to.iata) null to null else from to to
         return NanoFlight(
             airline = code.airline,
             number = code.number,
-            date = o.str("date")?.let { checkDate(it, text, referenceDate) },
+            date = o.str("date")?.let { checkDate(it, text, referenceDate, requireEvidence) },
             from = f,
             to = t,
-            departure = o.str("departTime")?.let { checkTime(it, text) },
-            arrival = o.str("arriveTime")?.let { checkTime(it, text) },
-            seat = o.str("seat")?.uppercase()?.takeIf { seatRegex.matches(it) && upper.hasToken(it) },
-            bookingRef = o.str("bookingRef")?.uppercase()?.takeIf { refRegex.matches(it) && upper.hasToken(it) },
+            departure = o.str("departTime")?.let { checkTime(it, text, requireEvidence) },
+            arrival = o.str("arriveTime")?.let { checkTime(it, text, requireEvidence) },
+            seat = o.str("seat")?.uppercase()?.takeIf { seatRegex.matches(it) && (!requireEvidence || upper.hasToken(it)) },
+            bookingRef = o.str("bookingRef")?.uppercase()?.takeIf { refRegex.matches(it) && (!requireEvidence || upper.hasToken(it)) },
         )
     }
 
     /** A date is kept only if the text writes that day and month together, in any common form. */
-    internal fun checkDate(value: String, text: String, referenceDate: LocalDate): LocalDate? {
+    internal fun checkDate(value: String, text: String, referenceDate: LocalDate, requireEvidence: Boolean = true): LocalDate? {
         val date = try { LocalDate.parse(value.trim()) } catch (_: DateTimeParseException) { return null }
         if (date.isBefore(referenceDate.minusYears(30)) || date.isAfter(referenceDate.plusYears(2))) return null
+        if (!requireEvidence) return date
         val upper = text.uppercase()
         val d = "0?${date.dayOfMonth}"
         val m = "0?${date.monthValue}"
@@ -136,10 +143,11 @@ object NanoResultValidator {
     }
 
     /** A time is kept only if the text shows it, as 06:00, 6:00, 0600 or 6:00 PM. */
-    internal fun checkTime(value: String, text: String): LocalTime? {
+    internal fun checkTime(value: String, text: String, requireEvidence: Boolean = true): LocalTime? {
         val m = timeRegex.matchEntire(value.trim()) ?: return null
         val h = m.groupValues[1].toInt()
         val min = m.groupValues[2]
+        if (!requireEvidence) return LocalTime.of(h, min.toInt())
         val hours = buildSet {
             add("%02d".format(h)); add(h.toString())
             val h12 = if (h % 12 == 0) 12 else h % 12
@@ -174,6 +182,9 @@ object NanoMerge {
         airports: (String) -> Airport?,
         existingFlights: List<FlightEntity> = emptyList(),
         cachedLookup: (String, LocalDate) -> List<LookupLeg> = { _, _ -> emptyList() },
+        /** How the review page explains the values: Gemini Nano, or the online model. */
+        kind: UncertaintyKind = UncertaintyKind.ReadByModelCheck,
+        idPrefix: String = "nano",
     ): ScanParseResult {
         if (nano.isEmpty()) return rules
         val used = mutableSetOf<NanoFlight>()
@@ -187,14 +198,14 @@ object NanoMerge {
                 n !in used && n.code == code && rules.candidates.count { sameCode(it.draft, n) } == 1
             } ?: return@map c
             used += match
-            fill(c, match, existingFlights)
+            fill(c, match, existingFlights, kind)
         }
 
         val added = nano.filter { it !in used }
             .filter { n -> updated.none { sameFlight(it.draft, n) } }
             .mapIndexed { i, n ->
                 val base = ScreenshotParser.enrichCandidate(
-                    id = "nano-${n.code}-$i",
+                    id = "$idPrefix-${n.code}-$i",
                     draft = FlightDraft(
                         flightNumber = n.code,
                         date = n.date,
@@ -218,7 +229,7 @@ object NanoMerge {
                 }
                 base.copy(
                     uncertain = base.uncertain + fromModel,
-                    uncertaintyKind = base.uncertaintyKind ?: UncertaintyKind.ReadByModelCheck,
+                    uncertaintyKind = base.uncertaintyKind ?: kind,
                 )
             }
 
@@ -232,7 +243,7 @@ object NanoMerge {
         )
     }
 
-    private fun fill(c: ImportCandidate, n: NanoFlight, existingFlights: List<FlightEntity>): ImportCandidate {
+    private fun fill(c: ImportCandidate, n: NanoFlight, existingFlights: List<FlightEntity>, kind: UncertaintyKind): ImportCandidate {
         val d = c.draft
         var changed = false
         fun <T> pick(current: T?, model: T?, replace: Boolean = false): T? =
@@ -255,7 +266,7 @@ object NanoMerge {
             (UncertainField.ArrivalTime in c.uncertain && next.arrival != d.arrival)
         return c.copy(
             draft = next,
-            uncertaintyKind = if (modelTouchedUncertain) UncertaintyKind.ReadByModelCheck else c.uncertaintyKind,
+            uncertaintyKind = if (modelTouchedUncertain) kind else c.uncertaintyKind,
             alreadyLogged = ScreenshotParser.isAlreadyLogged(next, existingFlights),
         )
     }

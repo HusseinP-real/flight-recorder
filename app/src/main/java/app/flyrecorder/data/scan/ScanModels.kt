@@ -29,6 +29,8 @@ enum class UncertaintyKind {
     RouteMissingCheck,
     /** Filled in by the on-device model (Gemini Nano); worth a look. */
     ReadByModelCheck,
+    /** Filled in by the online model (the user's own key); worth a look. */
+    ReadOnlineCheck,
 }
 
 data class ImportCandidate(

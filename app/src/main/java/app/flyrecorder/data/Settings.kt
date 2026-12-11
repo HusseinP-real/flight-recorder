@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.flyrecorder.data.online.OnlineAiPrefs
+import app.flyrecorder.data.online.OnlineMode
+import app.flyrecorder.data.online.OnlineProvider
 import app.flyrecorder.ui.theme.DarkMode
 import app.flyrecorder.ui.theme.ThemeSeed
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +43,8 @@ data class UserPrefs(
     val mapStyle: MapStyle = MapStyle.Dots,
     /** Show the "Boarding pass" camera entry in Add flight. */
     val boardingPassScanner: Boolean = true,
+    /** Online AI with the user's own key (the key itself is in KeyVault). */
+    val onlineAi: OnlineAiPrefs = OnlineAiPrefs(),
 )
 
 const val KM_PER_MILE = 1.609344
@@ -75,6 +80,11 @@ class SettingsRepository(context: Context) {
         val language = stringPreferencesKey("language")
         val mapStyle = stringPreferencesKey("map_style")
         val boardingPassScanner = booleanPreferencesKey("boarding_pass_scanner")
+        val onlineEnabled = booleanPreferencesKey("online_ai_enabled")
+        val onlineMode = stringPreferencesKey("online_ai_mode")
+        val onlineProvider = stringPreferencesKey("online_ai_provider")
+        val onlineBaseUrl = stringPreferencesKey("online_ai_base_url")
+        fun onlineModel(p: OnlineProvider) = stringPreferencesKey("online_ai_model_${p.name}")
     }
 
     val prefs: Flow<UserPrefs> = store.data.map { p ->
@@ -87,6 +97,13 @@ class SettingsRepository(context: Context) {
             language = enumOr(p[Keys.language], d.language),
             mapStyle = enumOr(p[Keys.mapStyle], d.mapStyle),
             boardingPassScanner = p[Keys.boardingPassScanner] ?: d.boardingPassScanner,
+            onlineAi = OnlineAiPrefs(
+                enabled = p[Keys.onlineEnabled] ?: false,
+                mode = enumOr(p[Keys.onlineMode], OnlineMode.WhenNeeded),
+                provider = enumOr(p[Keys.onlineProvider], OnlineProvider.Claude),
+                models = OnlineProvider.entries.mapNotNull { pr -> p[Keys.onlineModel(pr)]?.let { pr to it } }.toMap(),
+                customBaseUrl = p[Keys.onlineBaseUrl].orEmpty(),
+            ),
         )
     }
 
@@ -96,6 +113,13 @@ class SettingsRepository(context: Context) {
     suspend fun setClock(v: ClockFormat) = store.edit { it[Keys.clock] = v.name }
     suspend fun setMapStyle(v: MapStyle) = store.edit { it[Keys.mapStyle] = v.name }
     suspend fun setBoardingPassScanner(v: Boolean) = store.edit { it[Keys.boardingPassScanner] = v }
+    suspend fun setOnlineEnabled(v: Boolean) = store.edit { it[Keys.onlineEnabled] = v }
+    suspend fun setOnlineMode(v: OnlineMode) = store.edit { it[Keys.onlineMode] = v.name }
+    suspend fun setOnlineProvider(v: OnlineProvider) = store.edit { it[Keys.onlineProvider] = v.name }
+    suspend fun setOnlineModel(p: OnlineProvider, model: String) = store.edit {
+        if (model.isBlank()) it.remove(Keys.onlineModel(p)) else it[Keys.onlineModel(p)] = model.trim()
+    }
+    suspend fun setOnlineBaseUrl(v: String) = store.edit { it[Keys.onlineBaseUrl] = v.trim() }
 
     suspend fun setLanguage(v: AppLanguage) {
         // Mirrored to SharedPreferences: the activity needs it synchronously, before its first frame.

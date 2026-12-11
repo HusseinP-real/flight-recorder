@@ -301,7 +301,11 @@ private fun ColumnScope.SearchStep(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Text(stringResource(R.string.import_picture_privacy), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Text(
+                    app.flyrecorder.ui.settings.privacyNoteText(LocalPrefs.current.onlineAi, settings = false),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant,
+                )
             }
         }
         Text(

@@ -92,6 +92,8 @@ dependencies {
     implementation(libs.mlkit.text.recognition.chinese)
     implementation(libs.mlkit.entity.extraction)
     implementation(libs.mlkit.genai.prompt)
+    implementation(libs.anthropic.java)
+    implementation(libs.okhttp)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)

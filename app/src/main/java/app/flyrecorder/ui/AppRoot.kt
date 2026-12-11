@@ -79,6 +79,7 @@ import app.flyrecorder.ui.share.ShareFlightScreen
 @Serializable data class AddFlightPrefillRoute(val draftId: Int)
 @Serializable data object SettingsRoute
 @Serializable data object ImportFlightyRoute
+@Serializable data object OnlineAiRoute
 @Serializable data class FlightDetailRoute(val id: Long)
 @Serializable data class EditFlightRoute(val id: Long)
 @Serializable data class ShareFlightRoute(val id: Long)
@@ -238,7 +239,14 @@ fun AppRoot(
                 )
             }
             composable<SettingsRoute> {
-                SettingsScreen(onBack = { nav.popBackStack() }, onImportFlighty = { nav.navigate(ImportFlightyRoute) })
+                SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    onImportFlighty = { nav.navigate(ImportFlightyRoute) },
+                    onOnlineAi = { nav.navigate(OnlineAiRoute) },
+                )
+            }
+            composable<OnlineAiRoute> {
+                app.flyrecorder.ui.settings.OnlineAiScreen(onBack = { nav.popBackStack() })
             }
             composable<ImportFlightyRoute> {
                 ImportScreen(

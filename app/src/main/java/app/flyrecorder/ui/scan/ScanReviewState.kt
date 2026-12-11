@@ -26,6 +26,10 @@ data class ReadingUiState(
     val boxes: List<OcrBox> = emptyList(),
     /** Gemini Nano is reading too: the chip under the steps names it. */
     val usesModel: Boolean = false,
+    /** Set while the online model is being asked: "Claude", or the custom server's host. */
+    val onlineProvider: String? = null,
+    /** The phone found flights before asking online. */
+    val localFound: Boolean = false,
 )
 
 sealed interface SubmitAction {
