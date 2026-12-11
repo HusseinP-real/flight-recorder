@@ -494,4 +494,16 @@
     <string name="settings_privacy_if_needed">Pictures and text are read on this phone first. Only when no flight is found are they sent to %1$s with your key. Boarding pass barcodes never leave the phone.</string>
     <string name="settings_privacy_every_time">Pictures and selected text are sent to %1$s with your key. Boarding pass barcodes never leave the phone.</string>
     <string name="online_model_default">Default: %1$s</string>
+    <string name="appearance_theme_colour">Theme colour</string>
+    <string name="airline_colours">Airline colours</string>
+    <string name="airline_off">Off</string>
+    <string name="airline_flight_pages">Flight pages</string>
+    <string name="airline_whole_app">Whole app</string>
+    <string name="airline_next_flight">Your next flight · %1$s</string>
+    <string name="airline_no_next">No upcoming flight</string>
+    <string name="airline_no_next_sub">Add one to preview its airline’s colours</string>
+    <string name="airline_grey_brand">Black or grey brand: keeps your theme colour</string>
+    <string name="airline_note_off">Flight pages and the app use your theme colour.</string>
+    <string name="airline_note_flight_pages">Flight details and share cards use the airline’s colours. Black or grey brands keep your theme colour.</string>
+    <string name="airline_note_whole_app">The whole app follows your next flight’s airline, and each flight page its own. With no upcoming flight, or a black or grey brand, your theme colour stays.</string>
 </resources>

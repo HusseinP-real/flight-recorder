@@ -92,6 +92,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.TextFields
@@ -103,6 +104,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onImportFlighty: () -> Unit,
     onOnlineAi: () -> Unit = {},
+    onAppearance: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val prefs = LocalPrefs.current
@@ -190,36 +192,21 @@ fun SettingsScreen(
 
         Column(Modifier.padding(horizontal = 16.dp)) {
             Header(R.string.settings_theme)
-            Column(
-                Modifier.fillMaxWidth().clip(Shapes.Card).background(c.surfaceContainer).padding(12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf(
-                        ThemeSeed.Wallpaper to R.string.theme_wallpaper,
-                        ThemeSeed.Sky to R.string.theme_sky,
-                        ThemeSeed.Dusk to R.string.theme_dusk,
-                        ThemeSeed.Aurora to R.string.theme_aurora,
-                        ThemeSeed.RedEye to R.string.theme_redeye,
-                    ).forEach { (seed, label) ->
-                        Swatch(seed, stringResource(label), prefs.seed == seed) { viewModel.setSeed(seed) }
-                    }
-                }
-                Text(
-                    stringResource(R.string.settings_appearance),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = c.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(
-                        Triple(DarkMode.Light, R.string.dark_light, Icons.Rounded.LightMode),
-                        Triple(DarkMode.Dark, R.string.dark_dark, Icons.Rounded.DarkMode),
-                        Triple(DarkMode.System, R.string.dark_system, Icons.Rounded.SettingsBrightness),
-                    ).forEachIndexed { i, (mode, label, icon) ->
-                        Segment(stringResource(label), icon, prefs.darkMode == mode, i, Modifier.weight(1f)) { viewModel.setDarkMode(mode) }
-                    }
-                }
-            }
+            ListRow(
+                icon = Icons.Rounded.Palette,
+                label = stringResource(R.string.settings_appearance),
+                value = stringResource(
+                    when (prefs.seed) {
+                        ThemeSeed.Wallpaper -> R.string.theme_wallpaper
+                        ThemeSeed.Sky -> R.string.theme_sky
+                        ThemeSeed.Dusk -> R.string.theme_dusk
+                        ThemeSeed.Aurora -> R.string.theme_aurora
+                        ThemeSeed.RedEye -> R.string.theme_redeye
+                    },
+                ),
+                shape = Shapes.segmented(0, 1),
+                modifier = Modifier.clip(Shapes.segmented(0, 1)).clickable(onClick = onAppearance),
+            )
 
             Header(R.string.settings_units)
             ListRow(
@@ -512,7 +499,7 @@ private fun Header(res: Int) = SectionHeader(stringResource(res), Modifier.offse
 
 /** Theme swatch: a circle split into the seed's primary (top), container and tertiary (bottom). */
 @Composable
-private fun Swatch(seed: ThemeSeed, label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun Swatch(seed: ThemeSeed, label: String, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val dark = when (LocalPrefs.current.darkMode) {
         DarkMode.Light -> false
@@ -554,7 +541,7 @@ private fun Swatch(seed: ThemeSeed, label: String, selected: Boolean, onClick: (
 
 /** Connected button group segment (outer corners round, inner corners small). */
 @Composable
-private fun Segment(label: String, icon: ImageVector, selected: Boolean, index: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun Segment(label: String, icon: ImageVector?, selected: Boolean, index: Int, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (selected) c.primary else c.surfaceContainerHigh, FlyMotion.fastEffects(), label = "segBg")
     val fg by animateColorAsState(if (selected) c.onPrimary else c.onSurfaceVariant, FlyMotion.fastEffects(), label = "segFg")
@@ -572,8 +559,11 @@ private fun Segment(label: String, icon: ImageVector, selected: Boolean, index: 
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (selected) Icons.Rounded.Check else icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.size(8.dp))
+        val shown = if (selected) Icons.Rounded.Check else icon
+        if (shown != null) {
+            Icon(shown, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+        }
         Text(label, style = MaterialTheme.typography.titleSmall, color = fg)
     }
 }

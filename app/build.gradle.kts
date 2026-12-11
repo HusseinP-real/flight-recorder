@@ -24,8 +24,8 @@ android {
         applicationId = "app.flyrecorder"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.1"
+        versionCode = 11
+        versionName = "0.7.0"
 
         // Free AviationStack key, kept out of git in local.properties (aviationstack.key=…).
         val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
@@ -94,6 +94,8 @@ dependencies {
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.anthropic.java)
     implementation(libs.okhttp)
+    implementation(libs.material.color.utilities)
+    implementation(libs.androidx.palette)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)

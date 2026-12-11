@@ -28,6 +28,9 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -80,6 +83,7 @@ import app.flyrecorder.ui.share.ShareFlightScreen
 @Serializable data object SettingsRoute
 @Serializable data object ImportFlightyRoute
 @Serializable data object OnlineAiRoute
+@Serializable data object AppearanceRoute
 @Serializable data class FlightDetailRoute(val id: Long)
 @Serializable data class EditFlightRoute(val id: Long)
 @Serializable data class ShareFlightRoute(val id: Long)
@@ -135,15 +139,18 @@ fun AppRoot(
                     onOpenFlight = { id -> nav.navigate(FlightDetailRoute(id)) },
                 )
             }
-            composable<FlightDetailRoute> {
-                FlightDetailScreen(
-                    onBack = { nav.popBackStack() },
-                    onEdit = { id -> nav.navigate(EditFlightRoute(id)) },
-                    onShare = { id -> nav.navigate(ShareFlightRoute(id)) },
-                )
+            composable<FlightDetailRoute> { entry ->
+                FlightPageTheme(entry.toRoute<FlightDetailRoute>().id) {
+                    FlightDetailScreen(
+                        onBack = { nav.popBackStack() },
+                        onEdit = { id -> nav.navigate(EditFlightRoute(id)) },
+                        onShare = { id -> nav.navigate(ShareFlightRoute(id)) },
+                    )
+                }
             }
             composable<ShareFlightRoute> { entry ->
-                ShareFlightScreen(entry.toRoute<ShareFlightRoute>().id, onBack = { nav.popBackStack() })
+                val id = entry.toRoute<ShareFlightRoute>().id
+                FlightPageTheme(id) { ShareFlightScreen(id, onBack = { nav.popBackStack() }) }
             }
             composable<EditFlightRoute> { entry ->
                 val id = entry.toRoute<EditFlightRoute>().id
@@ -243,7 +250,11 @@ fun AppRoot(
                     onBack = { nav.popBackStack() },
                     onImportFlighty = { nav.navigate(ImportFlightyRoute) },
                     onOnlineAi = { nav.navigate(OnlineAiRoute) },
+                    onAppearance = { nav.navigate(AppearanceRoute) },
                 )
+            }
+            composable<AppearanceRoute> {
+                app.flyrecorder.ui.settings.AppearanceScreen(onBack = { nav.popBackStack() })
             }
             composable<OnlineAiRoute> {
                 app.flyrecorder.ui.settings.OnlineAiScreen(onBack = { nav.popBackStack() })
@@ -304,5 +315,18 @@ fun AppRoot(
                 }
             }
         }
+    }
+}
+
+/**
+ * A flight page (detail, share card) in its airline's colours when Airline colours is on, painted
+ * edge to edge so the page background changes too; sheets and dialogs opened from it inherit it.
+ */
+@Composable
+private fun FlightPageTheme(flightId: Long, content: @Composable () -> Unit) {
+    val repo = (LocalContext.current.applicationContext as app.flyrecorder.FlyApplication).container.flights
+    val flight by remember(flightId) { repo.flight(flightId) }.collectAsState(initial = null)
+    app.flyrecorder.ui.theme.AirlineTheme(flight?.airlineIata) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { content() }
     }
 }

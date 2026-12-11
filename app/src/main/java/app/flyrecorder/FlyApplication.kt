@@ -9,6 +9,7 @@ import app.flyrecorder.data.SettingsRepository
 import app.flyrecorder.data.lookup.FlightLookup
 import app.flyrecorder.data.scan.FlightScanner
 import app.flyrecorder.data.scan.OnDeviceModel
+import app.flyrecorder.data.brand.AirlineColors
 import app.flyrecorder.data.online.KeyVault
 import app.flyrecorder.data.online.OnlinePolicy
 import app.flyrecorder.data.online.OnlineReader
@@ -28,6 +29,7 @@ class AppContainer(app: Application) {
     val lookup = FlightLookup(BuildConfig.AVIATIONSTACK_KEY)
     val onDeviceModel = OnDeviceModel(clock)
     val keyVault = KeyVault(app)
+    val airlineColors = AirlineColors(app)
     val onlineReader = OnlineReader()
     val scanner = FlightScanner(app, lookup, clock, onDeviceModel, onlineReader) {
         settings.prefs.first().onlineAi.let { p -> OnlinePolicy.configFor(p, keyVault.get(p.provider)) }

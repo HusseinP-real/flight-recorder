@@ -20,6 +20,8 @@ enum class DarkMode { Light, Dark, System }
 fun FlyRecorderTheme(
     seed: ThemeSeed = ThemeSeed.Sky,
     darkMode: DarkMode = DarkMode.System,
+    /** "Whole app" airline colours: the next flight's brand colour, or null for the user's theme. */
+    airlineSeed: Int? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = when (darkMode) {
@@ -38,7 +40,8 @@ fun FlyRecorderTheme(
         else -> seedScheme(seed, dark)
     }
     // TODO: harmonise status colours against the wallpaper primary at runtime.
-    val status = when (seed) {
+    val airline = airlineSeed?.let { AirlineScheme.generate(it, dark) }
+    val status = airline?.status ?: when (seed) {
         ThemeSeed.Wallpaper, ThemeSeed.Sky -> if (dark) skyDarkStatus else skyLightStatus
         ThemeSeed.Dusk -> if (dark) duskDarkStatus else duskLightStatus
         ThemeSeed.Aurora -> if (dark) auroraDarkStatus else auroraLightStatus
@@ -51,7 +54,7 @@ fun FlyRecorderTheme(
     ) {
         // Motion comes from FlyMotion (expressive spring tokens) until Material3 1.5 is available.
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = airline?.colors ?: colorScheme,
             typography = FlyTypography,
             content = content,
         )

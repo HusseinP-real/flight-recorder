@@ -53,7 +53,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleImportIntent(intent)
         }
-        val settings = (application as FlyApplication).container.settings
+        val container = (application as FlyApplication).container
+        val settings = container.settings
         setContent {
             // Wait for the stored settings (a few ms) so the first frame already has the right theme.
             val prefs by settings.prefs.collectAsStateWithLifecycle(initialValue = null)
@@ -78,7 +79,16 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             CompositionLocalProvider(LocalPrefs provides current) {
-                FlyRecorderTheme(seed = current.seed, darkMode = current.darkMode) {
+                // "Whole app": the next flight's airline colours everywhere.
+                val flights by container.flights.flights.collectAsStateWithLifecycle(initialValue = emptyList())
+                val appAirline = app.flyrecorder.ui.theme.AirlineTheming.appAirline(
+                    current.airlineColours, flights, container.clock.instant(),
+                )
+                FlyRecorderTheme(
+                    seed = current.seed,
+                    darkMode = current.darkMode,
+                    airlineSeed = app.flyrecorder.ui.theme.rememberAirlineSeed(appAirline),
+                ) {
                     AppRoot(
                         incomingImport = incomingImport,
                         onConsumeImport = { incomingImport = null },

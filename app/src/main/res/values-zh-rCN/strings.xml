@@ -473,4 +473,16 @@
     <string name="settings_privacy_if_needed">图片和文字先在本机读取，没找到航班时才用你的密钥发给 %1$s。登机牌条码不会离开手机。</string>
     <string name="settings_privacy_every_time">图片和选中的文字会用你的密钥发给 %1$s。登机牌条码不会离开手机。</string>
     <string name="online_model_default">默认：%1$s</string>
+    <string name="appearance_theme_colour">主题色</string>
+    <string name="airline_colours">航司配色</string>
+    <string name="airline_off">关</string>
+    <string name="airline_flight_pages">航班页</string>
+    <string name="airline_whole_app">整个应用</string>
+    <string name="airline_next_flight">你的下一班航班 · %1$s</string>
+    <string name="airline_no_next">没有即将出发的航班</string>
+    <string name="airline_no_next_sub">添加航班后可预览航司配色</string>
+    <string name="airline_grey_brand">品牌色为黑或灰，沿用你的主题色</string>
+    <string name="airline_note_off">航班页和整个应用都用你的主题色。</string>
+    <string name="airline_note_flight_pages">航班详情和分享卡片使用航司配色。品牌色为黑色或灰色的航司沿用你的主题色。</string>
+    <string name="airline_note_whole_app">整个应用跟随下一班航班的航司，每个航班页用各自航司的配色。没有即将出发的航班，或品牌色为黑色、灰色时，沿用你的主题色。</string>
 </resources>

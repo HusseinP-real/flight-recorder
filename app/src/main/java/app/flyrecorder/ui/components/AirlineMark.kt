@@ -43,7 +43,7 @@ class PolygonShape(polygon: RoundedPolygon) : Shape {
 }
 
 /** Public airline logo CDN (Aviasales): square icon versions of airline logos, 404 if unknown. */
-private fun airlineLogoUrl(code: String, px: Int) = "https://pics.avs.io/al_square/$px/$px/${code.uppercase()}.png"
+internal fun airlineLogoUrl(code: String, px: Int) = "https://pics.avs.io/al_square/$px/$px/${code.uppercase()}.png"
 
 /**
  * Airline mark in a plain circle: the airline's logo when it can be loaded (cached on disk by Coil),

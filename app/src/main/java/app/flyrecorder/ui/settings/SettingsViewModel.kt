@@ -10,6 +10,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.flyrecorder.FlyApplication
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
+import app.flyrecorder.ui.theme.AirlineColourMode
+import app.flyrecorder.ui.theme.AirlineTheming
 import app.flyrecorder.data.Airports
 import app.flyrecorder.data.ClockFormat
 import app.flyrecorder.data.AppLanguage
@@ -59,6 +64,13 @@ class SettingsViewModel(
     private val packages: PackageManager,
     private val packageName: String,
 ) : ViewModel() {
+    /** The next flight, for the airline colours preview on the Appearance page. */
+    val nextFlight: StateFlow<FlightEntity?> = flights.flights
+        .map { AirlineTheming.nextFlight(it, clock.instant()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setAirlineColours(v: AirlineColourMode) = viewModelScope.launch { settings.setAirlineColours(v) }
+
     /** Gemini Nano on this phone, for the "On-device models" row. */
     val modelStatus: StateFlow<OnDeviceModelStatus> = onDeviceModel.status
 
