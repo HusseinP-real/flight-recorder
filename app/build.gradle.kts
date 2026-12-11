@@ -12,12 +12,20 @@ android {
     namespace = "app.flyrecorder"
     compileSdk = 37
 
+    // Compress native libs and dex inside the APK so the sideloaded download stays small (Drive upload limit).
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        dex.useLegacyPackaging = true
+    }
+
     defaultConfig {
+        // Self-use on a Pixel: one ABI keeps ML Kit's native libraries from quadrupling the APK.
+        ndk { abiFilters += "arm64-v8a" }
         applicationId = "app.flyrecorder"
         minSdk = 31
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.6.1"
 
         // Free AviationStack key, kept out of git in local.properties (aviationstack.key=…).
         val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }

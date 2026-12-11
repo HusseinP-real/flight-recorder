@@ -22,7 +22,11 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -32,6 +36,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -82,6 +87,9 @@ class FlightScanner(
                 .build(),
         )
     }
+
+    private val modelScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val modelDownloads = ConcurrentHashMap<String, Deferred<Boolean>>()
 
     private val latinRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val chineseRecognizer by lazy { TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()) }
@@ -228,14 +236,33 @@ class FlightScanner(
         return results
     }
 
-    private suspend fun runExtractor(language: String, text: String): List<ExtractedEntity> =
-        withTimeoutOrNull(2_500L) {
+    /**
+     * Starts (or joins) the one-off model download for [language] in [modelScope], so it keeps going
+     * when a scan stops waiting for it. A failed download is forgotten and retried on the next scan.
+     */
+    private fun ensureModel(language: String): Deferred<Boolean> = modelDownloads.getOrPut(language) {
+        modelScope.async {
+            val client = EntityExtraction.getClient(EntityExtractorOptions.Builder(language).build())
+            val ok = try {
+                runCatching { client.downloadModelIfNeeded().awaitTask() }.isSuccess
+            } finally {
+                client.close()
+            }
+            if (!ok) modelDownloads.remove(language)
+            ok
+        }
+    }
+
+    private suspend fun runExtractor(language: String, text: String): List<ExtractedEntity> {
+        // On a fresh install the model isn't there yet: don't hold the scan up; rules still work without it.
+        val ready = withTimeoutOrNull(2_500L) { ensureModel(language).await() } ?: false
+        if (!ready) return emptyList()
+        return withTimeoutOrNull(2_500L) {
             runCatching {
                 val extractor = EntityExtraction.getClient(
                     EntityExtractorOptions.Builder(language).build(),
                 )
                 try {
-                    extractor.downloadModelIfNeeded().awaitTask()
                     val annotations = extractor.annotate(
                         EntityExtractionParams.Builder(text).build(),
                     ).awaitTask()
@@ -264,6 +291,7 @@ class FlightScanner(
                 }
             }.getOrDefault(emptyList())
         }.orEmpty()
+    }
 
     private fun Text.toOcrLines(): List<OcrLine> = textBlocks.flatMap { block ->
         block.lines.map { line ->

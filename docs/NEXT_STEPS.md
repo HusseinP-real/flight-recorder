@@ -8,9 +8,10 @@ flyRecorder is a Flighty-like Android flight logbook in Kotlin/Compose.
 - Repo: `https://github.com/HusseinP-real/flight-recorder` (branch `main`).
 - Figma file: `0uuJeKUdYrujI1rQMekWLU`. The design skill is at `.agents/skills/material-3-expressive-flight`.
 
-## State (2026-12-10)
+## State (2026-12-11)
 
-- Latest release: **0.6.0** (versionCode 9). The APK is on Drive.
+- Latest release: **0.6.1** (versionCode 10). The APK is on Drive.
+- 0.6.1: step 1 of "Designed, ready to build" (import from a picture, no AI), first built in Antigravity and committed under the 0.6.0 version by mistake, then reviewed and released as 0.6.1. Fixed in review: the entity-extraction model download no longer gets cut off by the 2.5 s scan timeout (it keeps going in the background and is used on the next scan). APK size: OCR and barcode now use the Play services ML Kit variants (models fetched at install through `com.google.mlkit.vision.DEPENDENCIES`), the APK ships arm64-v8a only, and native libs and dex are compressed. This took it from 86 MB to 5 MB; the Drive upload refuses files around 10 MB. Not yet tried on a phone.
 - 0.6.0: Year in review, a story of 6–7 full-screen pages opened from a banner on Stats when a year chip is chosen (Figma section "EN · Year in review v2 (proposal)", Material 3 Expressive colour blocks). The last page shares or saves a picture card.
 - 0.5.0: Stats redesign with drill-down pages (Figma section "EN · Stats v2 (proposal)" on the Screens page), and Map tab speed-ups. The owner has not yet tried 0.5.0 on a phone, so the map speed-up is not yet confirmed on real hardware: the emulator's GPU is too slow and noisy to measure it.
 - 0.4.1 added a second map style (countries with visited countries highlighted) behind a toggle on the Map tab. The owner has not yet said which style to keep.
@@ -55,9 +56,10 @@ flyRecorder is a Flighty-like Android flight logbook in Kotlin/Compose.
   - Free plan: 100 calls/month, plain HTTP only (`network_security_config.xml`), returns only roughly the last day or two of flights.
   - The key is **built into the APK** from `local.properties` (`aviationstack.key=…`) as `BuildConfig.AVIATIONSTACK_KEY`. The owner decided on 2026-12-06 to keep it built in for the tester group. A release built without that line has no lookup.
   - Results are cached per app session. The lookup runs only in Add flight, **once**. Saved flights are never refreshed.
+- **Import from a picture:** `data/scan/`. `FlightScanner` runs ML Kit: barcode → `BcbpParser` (IATA 792), else Latin + Chinese OCR merged by `ScreenshotParser.mergeOcrLines`, plus entity extraction, then `ScreenshotParser.parse`. Both parsers are pure and tested. The scanner never calls the network; it fills missing times only from `FlightLookup.peekCached` and saved flights. UI is in `ui/scan/`: `BoardingPassScanScreen` (CameraX), `PictureImportScreen` / `PictureImportViewModel`, and `ScanReviewState` (pure). Entries are the activity-aliases `.ShareImageAlias` (share an image) and `.ProcessTextAlias` (text selection menu), handled in `MainActivity.handleImportIntent`. "Fill in by hand" opens AddFlight prefilled through `AddFlightPrefillRoute`.
 - **Share card:** `ui/share/` renders the Figma "Share" card to a PNG, shared via FileProvider or saved to Pictures/flyRecorder.
 - **Emulator:** AVD `Pixel_10_Pro`. If it's down, start it with `nohup ~/Library/Android/sdk/emulator/emulator -avd Pixel_10_Pro -no-snapshot-save &`. Drive it with `adb shell input tap` and `uiautomator dump`. The screen is 1280×2856.
-- **Tests:** about 99 JVM unit tests in `app/src/test`. Keep them green and add tests for new pure logic.
+- **Tests:** about 113 JVM unit tests in `app/src/test`. Keep them green and add tests for new pure logic.
 
 ## Designed, ready to build (2026-12-11)
 
@@ -70,7 +72,7 @@ Figma sections on the Screens page (rows: light EN / dark EN / light zh-CN):
 
 | # | Step | Needs |
 |---|---|---|
-| 1 | Import from a picture, no AI: boarding pass barcode (BCBP), screenshot OCR + entity extraction, share target and text selection menu entries, review page, no-flight page | — |
+| 1 | ✅ Done in 0.6.1. Import from a picture, no AI: boarding pass barcode (BCBP), screenshot OCR + entity extraction, share target and text selection menu entries, review page, no-flight page | — |
 | 2 | Gemini Nano on the phone (ML Kit GenAI Prompt API) to structure OCR text; falls back to rules when unavailable | 1 |
 | 3 | Online AI with the user's own key: Claude / OpenAI / Gemini / Custom (OpenAI-compatible base URL); key in Android Keystore, never in backups or logs; no server in between | 2 |
 | 4 | Airline colours: Off / Flight pages / Whole app; seed from the airline brand colour through SchemeExpressive + SPEC_2025; fall back to the theme colour when chroma < 16 | — |
