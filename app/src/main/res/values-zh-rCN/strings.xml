@@ -485,4 +485,11 @@
     <string name="airline_note_off">航班页和整个应用都用你的主题色。</string>
     <string name="airline_note_flight_pages">航班详情和分享卡片使用航司配色。品牌色为黑色或灰色的航司沿用你的主题色。</string>
     <string name="airline_note_whole_app">整个应用跟随下一班航班的航司，每个航班页用各自航司的配色。没有即将出发的航班，或品牌色为黑色、灰色时，沿用你的主题色。</string>
+    <string name="surfaces">界面质感</string>
+    <string name="surfaces_solid">实色</string>
+    <string name="surfaces_frosted">毛玻璃</string>
+    <string name="surfaces_note">顶栏、底栏和弹层会透出模糊的页面内容。开启省电模式或高对比度时，会自动改为实色。</string>
+    <string name="surfaces_solid_now_battery">省电模式已开启，暂时显示为实色。</string>
+    <string name="surfaces_solid_now_contrast">高对比度已开启，暂时显示为实色。</string>
+    <string name="surfaces_solid_unsupported">这台手机无法在栏后做模糊，保持实色。</string>
 </resources>

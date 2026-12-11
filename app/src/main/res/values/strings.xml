@@ -506,4 +506,11 @@
     <string name="airline_note_off">Flight pages and the app use your theme colour.</string>
     <string name="airline_note_flight_pages">Flight details and share cards use the airline’s colours. Black or grey brands keep your theme colour.</string>
     <string name="airline_note_whole_app">The whole app follows your next flight’s airline, and each flight page its own. With no upcoming flight, or a black or grey brand, your theme colour stays.</string>
+    <string name="surfaces">Surfaces</string>
+    <string name="surfaces_solid">Solid</string>
+    <string name="surfaces_frosted">Frosted</string>
+    <string name="surfaces_note">Bars and sheets let a blurred view of the page show through. They turn solid when Battery Saver or high contrast is on.</string>
+    <string name="surfaces_solid_now_battery">Solid for now: Battery Saver is on.</string>
+    <string name="surfaces_solid_now_contrast">Solid for now: high contrast is on.</string>
+    <string name="surfaces_solid_unsupported">This phone can’t blur behind bars, so they stay solid.</string>
 </resources>

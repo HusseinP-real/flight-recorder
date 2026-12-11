@@ -12,6 +12,7 @@ import app.flyrecorder.data.online.OnlineMode
 import app.flyrecorder.data.online.OnlineProvider
 import app.flyrecorder.ui.theme.AirlineColourMode
 import app.flyrecorder.ui.theme.DarkMode
+import app.flyrecorder.ui.theme.SurfaceStyle
 import app.flyrecorder.ui.theme.ThemeSeed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -40,6 +41,8 @@ data class UserPrefs(
     val darkMode: DarkMode = DarkMode.System,
     /** Settings → Appearance → Airline colours. */
     val airlineColours: AirlineColourMode = AirlineColourMode.Off,
+    /** Settings → Appearance → Surfaces: solid tonal layers or frosted glass on bars and sheets. */
+    val surfaces: SurfaceStyle = SurfaceStyle.Solid,
     val distance: DistanceUnit = DistanceUnit.Km,
     val clock: ClockFormat = ClockFormat.H24,
     val language: AppLanguage = AppLanguage.System,
@@ -79,6 +82,7 @@ class SettingsRepository(context: Context) {
         val seed = stringPreferencesKey("theme_seed")
         val airlineColours = stringPreferencesKey("airline_colours")
         val dark = stringPreferencesKey("dark_mode")
+        val surfaces = stringPreferencesKey("surfaces")
         val distance = stringPreferencesKey("distance_unit")
         val clock = stringPreferencesKey("clock_format")
         val language = stringPreferencesKey("language")
@@ -97,6 +101,7 @@ class SettingsRepository(context: Context) {
             seed = enumOr(p[Keys.seed], d.seed),
             darkMode = enumOr(p[Keys.dark], d.darkMode),
             airlineColours = enumOr(p[Keys.airlineColours], d.airlineColours),
+            surfaces = enumOr(p[Keys.surfaces], d.surfaces),
             distance = enumOr(p[Keys.distance], d.distance),
             clock = enumOr(p[Keys.clock], d.clock),
             language = enumOr(p[Keys.language], d.language),
@@ -114,6 +119,7 @@ class SettingsRepository(context: Context) {
 
     suspend fun setSeed(v: ThemeSeed) = store.edit { it[Keys.seed] = v.name }
     suspend fun setAirlineColours(v: AirlineColourMode) = store.edit { it[Keys.airlineColours] = v.name }
+    suspend fun setSurfaces(v: SurfaceStyle) = store.edit { it[Keys.surfaces] = v.name }
     suspend fun setDarkMode(v: DarkMode) = store.edit { it[Keys.dark] = v.name }
     suspend fun setDistance(v: DistanceUnit) = store.edit { it[Keys.distance] = v.name }
     suspend fun setClock(v: ClockFormat) = store.edit { it[Keys.clock] = v.name }

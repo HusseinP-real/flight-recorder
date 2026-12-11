@@ -1,5 +1,12 @@
 package app.flyrecorder.ui.map
 
+import app.flyrecorder.ui.components.TopChromeShape
+import app.flyrecorder.ui.components.chrome
+import app.flyrecorder.ui.components.isFrosted
+import app.flyrecorder.ui.theme.GlassRole
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -130,6 +137,9 @@ sealed interface MapLand {
 fun MapContent(state: MapUiState, land: MapLand, onSelect: (StatsYear) -> Unit, onToggleStyle: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val frosted = isFrosted()
+    // Blur source for the glass header and stats sheet: the map canvas only.
+    val mapHaze = rememberHazeState()
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val density = LocalDensity.current
         val projection = remember(state.centerLon) { MercatorProjection(state.centerLon) }
@@ -170,7 +180,7 @@ fun MapContent(state: MapUiState, land: MapLand, onSelect: (StatsYear) -> Unit, 
             area = area,
             // Same keys as the viewport state: a new year makes a new state, and the gesture
             // handler must restart to move that one, not the one it captured before.
-            modifier = Modifier.fillMaxSize().pointerInput(world, area) {
+            modifier = Modifier.fillMaxSize().then(if (frosted) Modifier.hazeSource(mapHaze) else Modifier).pointerInput(world, area) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
                     val v = viewport
                     viewport = clamped(v.copy(center = WorldPoint(v.center.x - pan.x / v.scale, v.center.y + pan.y / v.scale)))
@@ -183,7 +193,10 @@ fun MapContent(state: MapUiState, land: MapLand, onSelect: (StatsYear) -> Unit, 
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(c.surface.copy(alpha = 0.92f))
+                .then(
+                    if (frosted) Modifier.chrome(GlassRole.Top, TopChromeShape, c.surface, mapHaze, outline = false)
+                    else Modifier.background(c.surface.copy(alpha = 0.92f)),
+                )
                 .padding(top = top),
         ) {
             Text(
@@ -222,6 +235,7 @@ fun MapContent(state: MapUiState, land: MapLand, onSelect: (StatsYear) -> Unit, 
             state,
             expandedHeight = with(density) { (constraints.maxHeight * SheetExpandedFraction).toDp() }.coerceAtLeast(SheetPeek),
             modifier = Modifier.align(Alignment.BottomCenter),
+            haze = mapHaze,
         )
     }
 }
@@ -431,7 +445,9 @@ private fun MapButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatsSheet(state: MapUiState, expandedHeight: Dp, modifier: Modifier) {
+private fun StatsSheet(state: MapUiState, expandedHeight: Dp, modifier: Modifier, haze: HazeState? = null) {
+    // Secondary text on glass goes to onSurface to keep 4.5:1 (§9, SurfacesTest).
+    val variant = if (isFrosted() && haze != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val c = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -477,8 +493,7 @@ private fun StatsSheet(state: MapUiState, expandedHeight: Dp, modifier: Modifier
             .fillMaxWidth()
             .height(expandedHeight)
             .offset { IntOffset(0, offset.value.coerceIn(0f, collapsed).roundToInt()) }
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(c.surfaceContainerLow)
+            .chrome(GlassRole.Sheet, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), c.surfaceContainerLow, haze)
             .nestedScroll(nested)
             .draggable(
                 state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, collapsed)) } },
@@ -502,17 +517,17 @@ private fun StatsSheet(state: MapUiState, expandedHeight: Dp, modifier: Modifier
             Text(
                 stringResource(R.string.map_empty),
                 style = MaterialTheme.typography.bodyLarge,
-                color = c.onSurfaceVariant,
+                color = variant,
                 modifier = Modifier.padding(top = 20.dp, start = 4.dp, end = 4.dp),
             )
             return@Column
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp, start = 4.dp, end = 4.dp)) {
             val compact = remember { CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT) }
-            SheetStat(state.airports.size.toString(), stringResource(R.string.stats_airports), Modifier.weight(1f))
-            SheetStat(state.countries.size.toString(), stringResource(R.string.stats_countries), Modifier.weight(1f))
-            SheetStat(state.routes.size.toString(), stringResource(R.string.map_routes), Modifier.weight(1f))
-            SheetStat(compact.format(LocalPrefs.current.distance.fromKm(state.km)), distanceUnitLabel(), Modifier.weight(1f))
+            SheetStat(state.airports.size.toString(), stringResource(R.string.stats_airports), variant, Modifier.weight(1f))
+            SheetStat(state.countries.size.toString(), stringResource(R.string.stats_countries), variant, Modifier.weight(1f))
+            SheetStat(state.routes.size.toString(), stringResource(R.string.map_routes), variant, Modifier.weight(1f))
+            SheetStat(compact.format(LocalPrefs.current.distance.fromKm(state.km)), distanceUnitLabel(), variant, Modifier.weight(1f))
         }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(bottom = 120.dp),
@@ -524,10 +539,10 @@ private fun StatsSheet(state: MapUiState, expandedHeight: Dp, modifier: Modifier
 }
 
 @Composable
-private fun SheetStat(value: String, label: String, modifier: Modifier) {
+private fun SheetStat(value: String, label: String, labelColor: androidx.compose.ui.graphics.Color, modifier: Modifier) {
     Column(modifier) {
         Text(value, style = FlyTheme.numeric.medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = labelColor, maxLines = 1)
     }
 }
 

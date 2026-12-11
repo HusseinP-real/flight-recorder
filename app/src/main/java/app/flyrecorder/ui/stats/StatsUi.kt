@@ -174,7 +174,7 @@ fun StatsTopBar(title: String, subtitle: String?, onBack: () -> Unit) {
         ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = app.flyrecorder.ui.components.chromeVariantColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

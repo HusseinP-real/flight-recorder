@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.flyrecorder.ui.theme.FlyMotion
+import app.flyrecorder.ui.theme.GlassRole
+import dev.chrisbanes.haze.HazeState
 
 data class NavItem(
     val label: String,
@@ -50,14 +52,17 @@ fun FloatingNavBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Blur source behind the bar; used when Surfaces is Frosted. */
+    haze: HazeState? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
+    // On glass the resting items lose their circles and the icons go to onSurface for contrast (§9).
+    val glass = isFrosted() && haze != null
     Row(
         modifier = modifier
             .height(60.dp)
-            .clip(RoundedCornerShape(30.dp))
-            .background(colors.surfaceContainer)
+            .chrome(GlassRole.Bar, RoundedCornerShape(30.dp), colors.surfaceContainer, haze)
             .padding(8.dp)
             .animateContentSize(FlyMotion.defaultSpatial()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -66,12 +71,20 @@ fun FloatingNavBar(
         items.forEachIndexed { index, item ->
             val selected = index == selectedIndex
             val bg by animateColorAsState(
-                if (selected) colors.primary else colors.surfaceContainerHigh,
+                when {
+                    selected -> colors.primary
+                    glass -> colors.surfaceContainerHigh.copy(alpha = 0f)
+                    else -> colors.surfaceContainerHigh
+                },
                 FlyMotion.fastEffects(),
                 label = "navBg",
             )
             val fg by animateColorAsState(
-                if (selected) colors.onPrimary else colors.onSurfaceVariant,
+                when {
+                    selected -> colors.onPrimary
+                    glass -> colors.onSurface
+                    else -> colors.onSurfaceVariant
+                },
                 FlyMotion.fastEffects(),
                 label = "navFg",
             )

@@ -1,5 +1,7 @@
 package app.flyrecorder.ui.detail
 
+import app.flyrecorder.ui.components.GlassTopBarPage
+import app.flyrecorder.ui.components.chromeVariantColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -107,25 +109,30 @@ fun FlightDetailScreen(
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding(),
-    ) {
-        TopBar(flight, onBack, onEdit = { flight?.let { onEdit(it.id) } }, onShare = { flight?.let { onShare(it.id) } }, onDelete = { confirmDelete = true })
-        when {
-            state.loading -> Unit
-            flight == null -> Text(
-                stringResource(R.string.detail_not_found),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(20.dp),
-            )
-            else -> DetailBody(flight)
+    GlassTopBarPage(
+        topBar = { TopBar(flight, onBack, onEdit = { flight?.let { onEdit(it.id) } }, onShare = { flight?.let { onShare(it.id) } }, onDelete = { confirmDelete = true }) },
+    ) { source, inlineTopBar ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .then(source)
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding(),
+        ) {
+            inlineTopBar()
+            when {
+                state.loading -> Unit
+                flight == null -> Text(
+                    stringResource(R.string.detail_not_found),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(20.dp),
+                )
+                else -> DetailBody(flight)
+            }
+            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        Spacer(Modifier.height(24.dp))
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -140,7 +147,7 @@ private fun TopBar(flight: FlightDetail?, onBack: () -> Unit, onEdit: () -> Unit
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             if (flight != null) {
                 Text(flight.flightCode, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                Text(flight.dateLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(flight.dateLabel, style = MaterialTheme.typography.bodySmall, color = chromeVariantColor())
             }
         }
         if (flight != null) {

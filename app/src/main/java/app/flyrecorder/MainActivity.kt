@@ -78,7 +78,13 @@ class MainActivity : ComponentActivity() {
                 window.isNavigationBarContrastEnforced = false
                 onDispose {}
             }
-            CompositionLocalProvider(LocalPrefs provides current) {
+            val surfaceConditions = app.flyrecorder.ui.theme.rememberSurfaceConditions()
+            CompositionLocalProvider(
+                LocalPrefs provides current,
+                app.flyrecorder.ui.theme.LocalSurfaceConditions provides surfaceConditions,
+                app.flyrecorder.ui.theme.LocalSurfaceStyle provides
+                    app.flyrecorder.ui.theme.effectiveSurfaceStyle(current.surfaces, surfaceConditions),
+            ) {
                 // "Whole app": the next flight's airline colours everywhere.
                 val flights by container.flights.flights.collectAsStateWithLifecycle(initialValue = emptyList())
                 val appAirline = app.flyrecorder.ui.theme.AirlineTheming.appAirline(

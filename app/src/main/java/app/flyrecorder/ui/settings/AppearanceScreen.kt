@@ -1,6 +1,24 @@
 package app.flyrecorder.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.Role
+import app.flyrecorder.ui.theme.GlassRole
+import app.flyrecorder.ui.theme.LocalSurfaceConditions
+import app.flyrecorder.ui.theme.SolidReason
+import app.flyrecorder.ui.theme.SurfaceStyle
+import app.flyrecorder.ui.theme.solidReason
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +34,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.SettingsBrightness
@@ -48,7 +69,7 @@ import app.flyrecorder.ui.theme.ThemeSeed
 import app.flyrecorder.ui.theme.isAppDark
 import app.flyrecorder.ui.theme.rememberAirlineSeed
 
-/** Settings → Appearance (Figma 82:1427): theme colour, light/dark, airline colours. */
+/** Settings → Appearance (Figma 82:1427): theme colour, light/dark, airline colours, surfaces. */
 @Composable
 fun AppearanceScreen(
     onBack: () -> Unit,
@@ -140,8 +161,120 @@ fun AppearanceScreen(
                     )
                 }
             }
+
+            Header(R.string.surfaces)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SurfaceChoice(SurfaceStyle.Solid, prefs.surfaces == SurfaceStyle.Solid, Modifier.weight(1f)) { viewModel.setSurfaces(SurfaceStyle.Solid) }
+                SurfaceChoice(SurfaceStyle.Frosted, prefs.surfaces == SurfaceStyle.Frosted, Modifier.weight(1f)) { viewModel.setSurfaces(SurfaceStyle.Frosted) }
+            }
+            val reason = solidReason(prefs.surfaces, LocalSurfaceConditions.current)
+            Row(
+                Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Rounded.BatterySaver, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.surfaces_note), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    if (reason != null) {
+                        Text(
+                            stringResource(
+                                when (reason) {
+                                    SolidReason.BatterySaver -> R.string.surfaces_solid_now_battery
+                                    SolidReason.HighContrast -> R.string.surfaces_solid_now_contrast
+                                    SolidReason.Unsupported -> R.string.surfaces_solid_unsupported
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.onSurface,
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+/** One of the two Surfaces cards (Figma 82:1512): a little page with a bar and a nav pill, then a radio and label. */
+@Composable
+private fun SurfaceChoice(style: SurfaceStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(c.surfaceContainer)
+            .then(if (selected) Modifier.border(2.dp, c.primary, shape) else Modifier)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SurfacePreview(frosted = style == SurfaceStyle.Frosted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(
+                if (selected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) c.primary else c.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                stringResource(if (style == SurfaceStyle.Frosted) R.string.surfaces_frosted else R.string.surfaces_solid),
+                style = MaterialTheme.typography.titleSmall,
+                color = c.onSurface,
+            )
+        }
+    }
+}
+
+/** Colour blobs and text lines under a top bar and a nav pill; the Frosted one really blurs them. */
+@Composable
+private fun SurfacePreview(frosted: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val haze = rememberHazeState()
+    val glass = remember(c) {
+        HazeBlurStyle {
+            blurRadius(14.dp)
+            noiseFactor(0f)
+            backgroundColor(c.surfaceContainerHigh)
+            colorEffects(listOf(HazeColorEffect.tint(c.surfaceContainer.copy(alpha = GlassRole.Top.alpha))))
+            fallbackColorEffect(HazeColorEffect.tint(c.surfaceContainer))
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).background(c.surfaceContainerHigh)) {
+        Box(Modifier.fillMaxSize().then(if (frosted) Modifier.hazeSource(haze) else Modifier)) {
+            Blob(c.primary, x = -10, y = -24, size = 90)
+            Blob(c.tertiaryContainer, x = 70, y = 50, size = 80)
+            Blob(c.primaryContainer, x = 20, y = 70, size = 70)
+            Blob(c.tertiaryContainer, x = 60, y = -28, size = 60)
+            listOf(40 to 120, 56 to 96, 72 to 72).forEach { (y, w) ->
+                Box(Modifier.offset(14.dp, y.dp).size(w.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(c.onSurface))
+            }
+        }
+        val glassOr = { solid: androidx.compose.ui.graphics.Color, shape: androidx.compose.ui.graphics.Shape ->
+            if (frosted) Modifier.clip(shape).hazeBlur(HazeInput.Sources(haze), glass) else Modifier.clip(shape).background(solid)
+        }
+        Row(
+            Modifier.size(82.dp, 34.dp).then(glassOr(c.surfaceContainerHigh, RectangleShape)).padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = c.onSurface, modifier = Modifier.size(14.dp))
+            Box(Modifier.size(50.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(c.onSurface))
+        }
+        val pill = RoundedCornerShape(13.dp)
+        Box(
+            Modifier
+                .offset(35.dp, 86.dp)
+                .size(90.dp, 26.dp)
+                .then(glassOr(c.surfaceContainer, pill))
+                .then(if (frosted) Modifier.border(1.dp, c.outlineVariant, pill) else Modifier),
+        )
+    }
+}
+
+@Composable
+private fun Blob(color: androidx.compose.ui.graphics.Color, x: Int, y: Int, size: Int) {
+    Box(Modifier.offset(x.dp, y.dp).size(size.dp).clip(CircleShape).background(color))
 }
 
 @Composable

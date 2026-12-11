@@ -28,6 +28,8 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
@@ -131,8 +133,17 @@ fun AppRoot(
         nav.navigate(route) { launchSingleTop = true }
     }
 
+    val frosted = app.flyrecorder.ui.components.isFrosted()
+    // Blur source for chrome outside the NavHost: the nav bar and the status-bar strip.
+    val rootHaze = dev.chrisbanes.haze.rememberHazeState()
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        NavHost(nav, startDestination = FlightsRoute, modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(app.flyrecorder.ui.components.LocalRootHaze provides rootHaze) {
+        NavHost(
+            nav,
+            startDestination = FlightsRoute,
+            modifier = Modifier.fillMaxSize().then(if (frosted) Modifier.hazeSource(rootHaze) else Modifier),
+        ) {
             composable<FlightsRoute> {
                 HomeScreen(
                     onOpenSettings = { nav.navigate(SettingsRoute) },
@@ -266,20 +277,31 @@ fun AppRoot(
                 )
             }
         }
+        }
 
         // Status-bar scrim: content scrolls edge-to-edge but never collides with the clock/icons.
-        // The year in review paints its own full-bleed colours, so it goes without.
+        // The year in review paints its own full-bleed colours, so it goes without. When Frosted,
+        // pages with their own glass top bar (detail, stats drill-down, map) need none, and the
+        // rest get a glass strip instead; the camera keeps the solid scrim (its preview isn't
+        // drawn through the blur source).
         val surface = MaterialTheme.colorScheme.surface
-        if (dest?.hasRoute<YearReviewRoute>() != true) Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = 12.dp)))
-                .background(Brush.verticalGradient(0.6f to surface, 1f to surface.copy(alpha = 0f))),
-        )
+        val ownTopChrome = dest?.hasRoute<FlightDetailRoute>() == true || dest?.hasRoute<StatsListRoute>() == true ||
+            dest?.hasRoute<StatsDetailRoute>() == true || dest?.hasRoute<MapRoute>() == true
+        val statusModifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = 12.dp)))
+        when {
+            dest?.hasRoute<YearReviewRoute>() == true -> Unit
+            frosted && ownTopChrome -> Unit
+            frosted && dest?.hasRoute<BoardingPassScanRoute>() != true ->
+                app.flyrecorder.ui.components.StatusBarGlass(rootHaze, statusModifier)
+            else -> Box(statusModifier.background(Brush.verticalGradient(0.6f to surface, 1f to surface.copy(alpha = 0f))))
+        }
 
         if (selectedTab >= 0) {
-            BottomDissolve(Modifier.align(Alignment.BottomCenter))
+            // Glass takes the place of the halftone dissolve (§9).
+            if (!frosted) BottomDissolve(Modifier.align(Alignment.BottomCenter))
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -295,6 +317,7 @@ fun AppRoot(
                         NavItem(stringResource(R.string.nav_map), Icons.Outlined.Public, Icons.Rounded.Public),
                     ),
                     selectedIndex = selectedTab,
+                    haze = rootHaze,
                     onSelect = { i ->
                         nav.navigate(tabRoutes[i]) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }

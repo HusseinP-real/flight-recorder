@@ -70,6 +70,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setAirlineColours(v: AirlineColourMode) = viewModelScope.launch { settings.setAirlineColours(v) }
+    fun setSurfaces(v: app.flyrecorder.ui.theme.SurfaceStyle) = viewModelScope.launch { settings.setSurfaces(v) }
 
     /** Gemini Nano on this phone, for the "On-device models" row. */
     val modelStatus: StateFlow<OnDeviceModelStatus> = onDeviceModel.status
