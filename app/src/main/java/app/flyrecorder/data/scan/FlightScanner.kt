@@ -1,0 +1,286 @@
+package app.flyrecorder.data.scan
+
+import android.app.Application
+import android.graphics.BitmapFactory
+import android.net.Uri
+import app.flyrecorder.data.Airports
+import app.flyrecorder.data.FlightEntity
+import app.flyrecorder.data.lookup.FlightLookup
+import app.flyrecorder.ui.add.FlightDraft
+import app.flyrecorder.ui.scan.ImportSourceKind
+import com.google.android.gms.tasks.Task
+import com.google.mlkit.nl.entityextraction.Entity
+import com.google.mlkit.nl.entityextraction.EntityExtraction
+import com.google.mlkit.nl.entityextraction.EntityExtractionParams
+import com.google.mlkit.nl.entityextraction.EntityExtractorOptions
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+sealed interface ScanProgress {
+    data object ReadingText : ScanProgress
+    data class FindingFlights(
+        val readUnitCount: Int,
+        val hasCjk: Boolean,
+        val boxes: List<OcrBox>,
+    ) : ScanProgress
+
+    data class MatchingAirports(
+        val readUnitCount: Int,
+        val hasCjk: Boolean,
+        val flightCount: Int,
+        val boxes: List<OcrBox>,
+    ) : ScanProgress
+
+    data class Finished(
+        val source: ImportSourceKind,
+        val rawText: String,
+        val result: ScanParseResult,
+        val imageWidth: Int = 0,
+        val imageHeight: Int = 0,
+    ) : ScanProgress
+
+    data object Unreadable : ScanProgress
+}
+
+/**
+ * On-device ML Kit scanner for boarding pass barcodes (PDF417/Aztec/QR) and booking screenshots.
+ * Never triggers online AviationStack requests; uses only [FlightLookup.peekCached].
+ */
+class FlightScanner(
+    private val app: Application,
+    private val lookup: FlightLookup,
+    private val clock: Clock,
+) {
+    private val barcodeScanner by lazy {
+        BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(
+                    Barcode.FORMAT_PDF417,
+                    Barcode.FORMAT_AZTEC,
+                    Barcode.FORMAT_QR_CODE,
+                    Barcode.FORMAT_DATA_MATRIX,
+                )
+                .build(),
+        )
+    }
+
+    private val latinRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val chineseRecognizer by lazy { TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()) }
+
+    fun scanImage(uri: Uri, existingFlights: List<FlightEntity>): Flow<ScanProgress> = flow {
+        emit(ScanProgress.ReadingText)
+        val today = LocalDate.now(clock)
+        val image = loadInputImage(uri) ?: run {
+            emit(ScanProgress.Unreadable)
+            return@flow
+        }
+
+        // 1. Try boarding pass barcode first on any image (covers e-boarding-pass screenshots).
+        val barcodes = runCatching { barcodeScanner.process(image).awaitTask() }.getOrDefault(emptyList())
+        for (barcode in barcodes) {
+            val raw = barcode.rawValue ?: continue
+            val bcbpResult = scanBcbp(raw, existingFlights)
+            if (bcbpResult != null) {
+                emit(
+                    ScanProgress.Finished(
+                        source = ImportSourceKind.BoardingPass,
+                        rawText = raw,
+                        result = bcbpResult,
+                        imageWidth = image.width,
+                        imageHeight = image.height,
+                    ),
+                )
+                return@flow
+            }
+        }
+
+        // 2. Bilingual OCR (Latin + Chinese) merged by bounding box overlap.
+        val latinText = runCatching { latinRecognizer.process(image).awaitTask() }.getOrNull()
+        val chineseText = runCatching { chineseRecognizer.process(image).awaitTask() }.getOrNull()
+        val mergedLines = ScreenshotParser.mergeOcrLines(
+            latin = latinText?.toOcrLines().orEmpty(),
+            chinese = chineseText?.toOcrLines().orEmpty(),
+        )
+        val boxes = mergedLines.mapNotNull { it.box }
+        val rawText = mergedLines.joinToString("\n") { it.text }
+        val preCheck = ScreenshotParser.parse(
+            lines = mergedLines,
+            referenceDate = today,
+            airports = { Airports[it] },
+        )
+
+        emit(
+            ScanProgress.FindingFlights(
+                readUnitCount = preCheck.readUnitCount,
+                hasCjk = preCheck.hasCjk,
+                boxes = boxes,
+            ),
+        )
+
+        // 3. ML Kit Entity Extraction (best-effort, non-blocking if offline or model not downloaded).
+        val entities = extractEntities(rawText, includeChinese = preCheck.hasCjk)
+        emit(
+            ScanProgress.MatchingAirports(
+                readUnitCount = preCheck.readUnitCount,
+                hasCjk = preCheck.hasCjk,
+                flightCount = maxOf(preCheck.flightNumberCount, entities.count { it is ExtractedEntity.Flight }),
+                boxes = boxes,
+            ),
+        )
+
+        val parsed = ScreenshotParser.parse(
+            lines = mergedLines,
+            entities = entities,
+            referenceDate = today,
+            airports = { Airports[it] },
+            existingFlights = existingFlights,
+            cachedLookup = lookup::peekCached,
+        )
+        emit(
+            ScanProgress.Finished(
+                source = ImportSourceKind.Screenshot,
+                rawText = rawText,
+                result = parsed,
+                imageWidth = image.width,
+                imageHeight = image.height,
+            ),
+        )
+    }.flowOn(Dispatchers.Default)
+
+    fun scanBcbp(raw: String, existingFlights: List<FlightEntity>): ScanParseResult? {
+        val today = LocalDate.now(clock)
+        val legs = BcbpParser.parse(raw, today)
+        if (legs.isEmpty()) return null
+        val candidates = legs.mapIndexed { idx, leg ->
+            ScreenshotParser.enrichCandidate(
+                id = "bcbp-${leg.airlineIata}${leg.flightNumber}-$idx",
+                draft = leg.toDraft { Airports[it] },
+                referenceDate = today,
+                airports = { Airports[it] },
+                existingFlights = existingFlights,
+                cachedLookup = lookup::peekCached,
+            )
+        }
+        return ScanParseResult(
+            candidates = candidates,
+            foundBits = emptyList(),
+            fallbackDraft = FlightDraft(),
+            readUnitCount = raw.length,
+            hasCjk = false,
+            flightNumberCount = candidates.size,
+        )
+    }
+
+    suspend fun scanText(text: String, existingFlights: List<FlightEntity>): ScanProgress.Finished {
+        val bcbp = scanBcbp(text.trim(), existingFlights)
+        if (bcbp != null) {
+            return ScanProgress.Finished(ImportSourceKind.BoardingPass, text.trim(), bcbp)
+        }
+        val today = LocalDate.now(clock)
+        val lines = text.lines().map { OcrLine(it.trim()) }.filter { it.text.isNotEmpty() }
+        val hasCjk = text.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
+        val entities = extractEntities(text, includeChinese = hasCjk)
+        val parsed = ScreenshotParser.parse(
+            lines = lines,
+            entities = entities,
+            referenceDate = today,
+            airports = { Airports[it] },
+            existingFlights = existingFlights,
+            cachedLookup = lookup::peekCached,
+        )
+        return ScanProgress.Finished(ImportSourceKind.SelectedText, text, parsed)
+    }
+
+    private suspend fun loadInputImage(uri: Uri): InputImage? = withContext(Dispatchers.IO) {
+        runCatching { InputImage.fromFilePath(app, uri) }.getOrNull() ?: runCatching {
+            app.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)?.let { InputImage.fromBitmap(it, 0) }
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun extractEntities(text: String, includeChinese: Boolean): List<ExtractedEntity> {
+        if (text.isBlank()) return emptyList()
+        val results = mutableListOf<ExtractedEntity>()
+        results += runExtractor(EntityExtractorOptions.ENGLISH, text)
+        if (includeChinese) {
+            results += runExtractor(EntityExtractorOptions.CHINESE, text)
+        }
+        return results
+    }
+
+    private suspend fun runExtractor(language: String, text: String): List<ExtractedEntity> =
+        withTimeoutOrNull(2_500L) {
+            runCatching {
+                val extractor = EntityExtraction.getClient(
+                    EntityExtractorOptions.Builder(language).build(),
+                )
+                try {
+                    extractor.downloadModelIfNeeded().awaitTask()
+                    val annotations = extractor.annotate(
+                        EntityExtractionParams.Builder(text).build(),
+                    ).awaitTask()
+                    val zone = clock.zone
+                    annotations.flatMap { ann ->
+                        ann.entities.mapNotNull { entity ->
+                            when (entity.type) {
+                                Entity.TYPE_FLIGHT_NUMBER -> {
+                                    val fn = entity.asFlightNumberEntity() ?: return@mapNotNull null
+                                    val airline = fn.airlineCode.trim().uppercase()
+                                    val number = fn.flightNumber.trim().uppercase()
+                                    if (airline.isEmpty() || number.isEmpty()) null
+                                    else ExtractedEntity.Flight(airline, number, ann.annotatedText)
+                                }
+                                Entity.TYPE_DATE_TIME -> {
+                                    val dt = entity.asDateTimeEntity() ?: return@mapNotNull null
+                                    val date = Instant.ofEpochMilli(dt.timestampMillis).atZone(zone).toLocalDate()
+                                    ExtractedEntity.Date(date, ann.annotatedText)
+                                }
+                                else -> null
+                            }
+                        }
+                    }
+                } finally {
+                    extractor.close()
+                }
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+
+    private fun Text.toOcrLines(): List<OcrLine> = textBlocks.flatMap { block ->
+        block.lines.map { line ->
+            val box = line.boundingBox?.let { OcrBox(it.left, it.top, it.right, it.bottom) }
+            OcrLine(line.text, box)
+        }
+    }
+}
+
+internal suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
+    addOnSuccessListener { result ->
+        if (cont.isActive) cont.resume(result)
+    }
+    addOnFailureListener { e ->
+        if (cont.isActive) cont.resumeWithException(e)
+    }
+    addOnCanceledListener {
+        if (cont.isActive) cont.resumeWithException(CancellationException("ML Kit task cancelled"))
+    }
+}

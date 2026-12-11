@@ -7,6 +7,7 @@ import app.flyrecorder.data.FlyDatabase
 import app.flyrecorder.data.SampleFlights
 import app.flyrecorder.data.SettingsRepository
 import app.flyrecorder.data.lookup.FlightLookup
+import app.flyrecorder.data.scan.FlightScanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,7 @@ class AppContainer(app: Application) {
     val flights = FlightRepository(database.flightDao())
     val settings = SettingsRepository(app)
     val lookup = FlightLookup(BuildConfig.AVIATIONSTACK_KEY)
+    val scanner = FlightScanner(app, lookup, clock)
 }
 
 class FlyApplication : Application() {

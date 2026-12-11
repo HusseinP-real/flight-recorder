@@ -2,7 +2,11 @@
 
 package app.flyrecorder.ui.add
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -47,6 +51,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.FlightLand
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tag
@@ -116,10 +123,16 @@ import java.util.Locale
 fun AddFlightScreen(
     onClose: () -> Unit,
     onSaved: (Long) -> Unit,
+    onCommitDraft: ((FlightDraft) -> Unit)? = null,
+    onScanBoardingPass: (() -> Unit)? = null,
+    onPickedScreenshot: ((Uri) -> Unit)? = null,
     viewModel: AddFlightViewModel = viewModel(factory = AddFlightViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.saved.collect(onSaved) }
+    LaunchedEffect(viewModel, onCommitDraft) {
+        if (onCommitDraft != null) viewModel.committedDraft.collect(onCommitDraft)
+    }
     BackHandler { if (!viewModel.back()) onClose() }
 
     val title = when {
@@ -167,6 +180,8 @@ fun AddFlightScreen(
                     lookup = state.lookup,
                     lookupAvailable = viewModel.lookupAvailable,
                     onLeg = viewModel::useLeg,
+                    onScanBoardingPass = onScanBoardingPass,
+                    onPickedScreenshot = onPickedScreenshot,
                 )
             }
             AddStep.Manual -> ManualStep(state, viewModel::edit, viewModel::continueFromManual)
@@ -205,8 +220,13 @@ private fun ColumnScope.SearchStep(
     lookup: LookupUi,
     lookupAvailable: Boolean,
     onLeg: (Int) -> Unit,
+    onScanBoardingPass: (() -> Unit)? = null,
+    onPickedScreenshot: ((Uri) -> Unit)? = null,
 ) {
     var picking by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onPickedScreenshot?.invoke(uri)
+    }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (draft.flightNumber.isEmpty()) focusRequester.requestFocus() }
     val code = parseFlightCode(draft.flightNumber)
@@ -252,6 +272,36 @@ private fun ColumnScope.SearchStep(
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(start = 20.dp),
             )
+        }
+        if (onScanBoardingPass != null && onPickedScreenshot != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ImportEntryTile(
+                    icon = Icons.Rounded.QrCodeScanner,
+                    title = stringResource(R.string.import_tile_boarding_pass),
+                    subtitle = stringResource(R.string.import_tile_boarding_pass_sub),
+                    onClick = onScanBoardingPass,
+                    modifier = Modifier.weight(1f),
+                )
+                ImportEntryTile(
+                    icon = Icons.Rounded.AddPhotoAlternate,
+                    title = stringResource(R.string.import_tile_screenshot),
+                    subtitle = stringResource(R.string.import_tile_screenshot_sub),
+                    onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                Modifier.padding(start = 4.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                Text(stringResource(R.string.import_picture_privacy), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
         }
         Text(
             stringResource(R.string.field_date),
@@ -337,6 +387,32 @@ private fun ColumnScope.SearchStep(
     }
     if (picking) {
         DateDialog(draft.date ?: today, onDismiss = { picking = false }) { d -> edit { it.copy(date = d) }; picking = false }
+    }
+}
+
+@Composable
+private fun ImportEntryTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.secondaryContainer)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = c.onSecondaryContainer, modifier = Modifier.size(24.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.onSecondaryContainer, maxLines = 1)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.onSecondaryContainer, maxLines = 1)
+        }
     }
 }
 

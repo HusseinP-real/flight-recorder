@@ -136,5 +136,5 @@ fun ShareFlightScreen(id: Long, onBack: () -> Unit, viewModel: FlightDetailViewM
 }
 
 /** The recorded card as a software bitmap (hardware bitmaps can't be compressed to PNG). */
-private suspend fun GraphicsLayer.capture(): Bitmap =
+internal suspend fun GraphicsLayer.capture(): Bitmap =
     toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)

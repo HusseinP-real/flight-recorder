@@ -312,4 +312,115 @@
     <string name="stats_show_all_flights">Show all %1$d flights</string>
     <string name="stats_other">Other</string>
     <string name="stats_not_found">Nothing flown here in this period.</string>
+    <!-- Year in review -->
+    <string name="review_header">%1$d · Year in review</string>
+    <string name="review_banner_label">Year in review</string>
+    <string name="review_banner_title">Your %1$d in flight</string>
+    <string name="review_cover_title">Your year in flight</string>
+    <string name="review_tap_to_start">Tap to start</string>
+    <string name="review_label_flights">flights</string>
+    <string name="review_label_airports">airports</string>
+    <string name="review_label_countries">countries</string>
+    <string name="review_label_in_air">in the air</string>
+    <string name="review_you_flew">You flew</string>
+    <string name="review_laps">%1$s×</string>
+    <string name="review_around_earth">around the Earth</string>
+    <string name="review_lap_short">Just %1$s short of a full lap of the Earth.</string>
+    <plurals name="review_laps_over">
+        <item quantity="one">That’s more than one full lap of the Earth.</item>
+        <item quantity="other">That’s more than %d full laps of the Earth.</item>
+    </plurals>
+    <string name="review_moon">%1$s of the way to the Moon</string>
+    <string name="review_time_title">Time in the air</string>
+    <string name="review_hours">h</string>
+    <string name="review_minutes">m</string>
+    <string name="review_days">%1$s days above the clouds</string>
+    <string name="review_longest">Longest flight</string>
+    <plurals name="review_new_airports">
+        <item quantity="one">%d first-time airport</item>
+        <item quantity="other">%d first-time airports</item>
+    </plurals>
+    <string name="review_airline_title">Your airline of the year</string>
+    <string name="review_airline_share">%1$d of your %2$d flights</string>
+    <string name="review_top_route">Top route</string>
+    <string name="review_top_aircraft">Top aircraft</string>
+    <plurals name="review_n_flights">
+        <item quantity="one">%d flight</item>
+        <item quantity="other">%d flights</item>
+    </plurals>
+    <string name="review_busiest_title">Your biggest month</string>
+    <string name="review_earliest">Earliest take-off · %1$s → %2$s</string>
+    <string name="review_overnight">Overnight flights</string>
+    <string name="review_end_title">That was your %1$d</string>
+    <string name="review_card_unit">%1$s in %2$d</string>
+    <string name="review_share">Share</string>
+    <string name="review_save">Save</string>
+    <!-- Picture / boarding pass / text import -->
+    <string name="import_tile_boarding_pass">Boarding pass</string>
+    <string name="import_tile_boarding_pass_sub">Scan the barcode</string>
+    <string name="import_tile_screenshot">Screenshot</string>
+    <string name="import_tile_screenshot_sub">Booking or e-ticket</string>
+    <string name="import_picture_privacy">Pictures are read on your phone. Nothing is uploaded.</string>
+    <string name="scan_reading_picture">Reading picture</string>
+    <string name="scan_reading_text">Reading text</string>
+    <string name="scan_step_read_text">Read the text</string>
+    <plurals name="scan_words_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+    <plurals name="scan_chars_count">
+        <item quantity="one">%d character</item>
+        <item quantity="other">%d characters</item>
+    </plurals>
+    <string name="scan_step_finding">Finding flights…</string>
+    <plurals name="scan_flight_numbers_count">
+        <item quantity="one">%d flight number so far</item>
+        <item quantity="other">%d flight numbers so far</item>
+    </plurals>
+    <string name="scan_step_matching">Match airports and times</string>
+    <string name="scan_on_this_phone">On this phone</string>
+    <string name="scan_title_screenshot">From screenshot</string>
+    <string name="scan_title_boarding_pass">From boarding pass</string>
+    <string name="scan_title_selected_text">From selected text</string>
+    <string name="scan_source_screenshot">Screenshot · %1$s</string>
+    <string name="scan_source_boarding_pass">Boarding pass · %1$s</string>
+    <string name="scan_source_selected_text">Selected text · %1$s</string>
+    <string name="scan_source_today">today, %1$s</string>
+    <string name="scan_source_sub">Read on device · %1$s</string>
+    <plurals name="scan_flights_spotted">
+        <item quantity="one">%d flight spotted</item>
+        <item quantity="other">%d flights spotted</item>
+    </plurals>
+    <string name="scan_review_prompt_one">Add this flight?</string>
+    <string name="scan_review_prompt_many">Add these flights?</string>
+    <string name="scan_seat_value">Seat %1$s</string>
+    <string name="scan_in_your_log">In your log</string>
+    <string name="scan_warn_arr_cutoff">The arrival time was cut off in the picture, so this is the usual time for %1$s. Tap to check it.</string>
+    <string name="scan_warn_arr_missing">The arrival time wasn\'t shown, so this is the usual time for %1$s. Tap to check it.</string>
+    <string name="scan_warn_dep_cutoff">The departure time was cut off in the picture, so this is the usual time for %1$s. Tap to check it.</string>
+    <string name="scan_warn_dep_missing">The departure time wasn\'t shown, so this is the usual time for %1$s. Tap to check it.</string>
+    <string name="scan_warn_time_cutoff">A time was cut off in the picture. Tap to check it.</string>
+    <string name="scan_warn_time_missing">Departure or arrival time wasn\'t found. Tap to fill it in.</string>
+    <string name="scan_warn_route_missing">Airport route is incomplete. Tap to fill it in.</string>
+    <plurals name="scan_add_action">
+        <item quantity="one">Add %d flight</item>
+        <item quantity="other">Add %d flights</item>
+    </plurals>
+    <string name="scan_add_none">Select a flight</string>
+    <string name="scan_no_flight_picture">No flight in this picture</string>
+    <string name="scan_no_flight_text">No flight in this text</string>
+    <string name="scan_no_flight_bits">We couldn’t spot a flight number. This is what we could read:</string>
+    <string name="scan_no_flight_empty_picture">We couldn’t spot any flight details in this picture.</string>
+    <string name="scan_no_flight_empty_text">We couldn’t spot any flight details in this text.</string>
+    <string name="scan_no_flight_tip">Works best with a booking confirmation, an e-ticket or a boarding pass that shows the flight number.</string>
+    <string name="scan_try_another">Try another picture</string>
+    <string name="scan_fill_rest">Fill in the rest</string>
+    <string name="scan_unreadable_picture">Couldn\'t read that picture</string>
+    <string name="scan_raw_text_label">Recognized text</string>
+    <string name="scanner_title">Scan boarding pass</string>
+    <string name="scanner_hint">Point the camera at the barcode on your boarding pass.</string>
+    <string name="scanner_permission_body">Camera permission is needed to scan boarding passes, or you can choose a picture instead.</string>
+    <string name="scanner_allow_camera">Allow camera</string>
+    <string name="scanner_choose_picture">Choose picture</string>
+    <string name="scanner_not_bcbp">That barcode doesn\'t look like a boarding pass.</string>
 </resources>

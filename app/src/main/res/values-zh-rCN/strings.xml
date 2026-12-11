@@ -299,4 +299,107 @@
     <string name="stats_show_all_flights">显示全部 %1$d 个航班</string>
     <string name="stats_other">其他</string>
     <string name="stats_not_found">这段时间里没有相关航班。</string>
+    <!-- 年度回顾 -->
+    <string name="review_header">%1$d · 年度回顾</string>
+    <string name="review_banner_label">年度回顾</string>
+    <string name="review_banner_title">你的 %1$d 飞行回顾</string>
+    <string name="review_cover_title">这一年，你在天上</string>
+    <string name="review_tap_to_start">点一下开始</string>
+    <string name="review_label_flights">趟航班</string>
+    <string name="review_label_airports">个机场</string>
+    <string name="review_label_countries">个国家/地区</string>
+    <string name="review_label_in_air">空中时长</string>
+    <string name="review_you_flew">你一共飞了</string>
+    <string name="review_laps">%1$s 圈</string>
+    <string name="review_around_earth">绕地球</string>
+    <string name="review_lap_short">离绕地球一整圈只差 %1$s。</string>
+    <plurals name="review_laps_over">
+        <item quantity="other">已经绕地球超过 %d 整圈。</item>
+    </plurals>
+    <string name="review_moon">相当于去月球路程的 %1$s</string>
+    <string name="review_time_title">空中时长</string>
+    <string name="review_hours">小时</string>
+    <string name="review_minutes">分</string>
+    <string name="review_days">在云上待了 %1$s 天</string>
+    <string name="review_longest">最长航班</string>
+    <plurals name="review_new_airports">
+        <item quantity="other">%d 个第一次去的机场</item>
+    </plurals>
+    <string name="review_airline_title">年度航司</string>
+    <string name="review_airline_share">%2$d 趟航班里有 %1$d 趟</string>
+    <string name="review_top_route">最常飞航线</string>
+    <string name="review_top_aircraft">最常坐机型</string>
+    <plurals name="review_n_flights">
+        <item quantity="other">%d 趟航班</item>
+    </plurals>
+    <string name="review_busiest_title">飞得最远的月份</string>
+    <string name="review_earliest">最早起飞 · %1$s → %2$s</string>
+    <string name="review_overnight">跨夜航班</string>
+    <string name="review_end_title">这就是你的 %1$d</string>
+    <string name="review_card_unit">%1$s · %2$d 年</string>
+    <string name="review_share">分享</string>
+    <string name="review_save">保存</string>
+    <!-- 图片 / 登机牌 / 文本录入 -->
+    <string name="import_tile_boarding_pass">登机牌</string>
+    <string name="import_tile_boarding_pass_sub">扫描条形码</string>
+    <string name="import_tile_screenshot">截图</string>
+    <string name="import_tile_screenshot_sub">订票确认或电子客票</string>
+    <string name="import_picture_privacy">图片只在本机读取，不会上传。</string>
+    <string name="scan_reading_picture">正在读取图片</string>
+    <string name="scan_reading_text">正在读取文字</string>
+    <string name="scan_step_read_text">读取文字</string>
+    <plurals name="scan_words_count">
+        <item quantity="other">已读取 %d 词</item>
+    </plurals>
+    <plurals name="scan_chars_count">
+        <item quantity="other">已读取 %d 字</item>
+    </plurals>
+    <string name="scan_step_finding">正在查找航班…</string>
+    <plurals name="scan_flight_numbers_count">
+        <item quantity="other">已找到 %d 个航班号</item>
+    </plurals>
+    <string name="scan_step_matching">匹配机场和时间</string>
+    <string name="scan_on_this_phone">在本机运行</string>
+    <string name="scan_title_screenshot">从截图添加</string>
+    <string name="scan_title_boarding_pass">从登机牌添加</string>
+    <string name="scan_title_selected_text">从所选文字添加</string>
+    <string name="scan_source_screenshot">截图 · %1$s</string>
+    <string name="scan_source_boarding_pass">登机牌 · %1$s</string>
+    <string name="scan_source_selected_text">所选文字 · %1$s</string>
+    <string name="scan_source_today">今天 %1$s</string>
+    <string name="scan_source_sub">本机读取 · %1$s</string>
+    <plurals name="scan_flights_spotted">
+        <item quantity="other">发现 %d 个航班</item>
+    </plurals>
+    <string name="scan_review_prompt_one">添加这个航班？</string>
+    <string name="scan_review_prompt_many">添加这些航班？</string>
+    <string name="scan_seat_value">座位 %1$s</string>
+    <string name="scan_in_your_log">已记录</string>
+    <string name="scan_warn_arr_cutoff">图片里的到达时间被截掉了，这里先用 %1$s 平常的时间。点一下核对。</string>
+    <string name="scan_warn_arr_missing">图片里没有到达时间，这里先用 %1$s 平常的时间。点一下核对。</string>
+    <string name="scan_warn_dep_cutoff">图片里的起飞时间被截掉了，这里先用 %1$s 平常的时间。点一下核对。</string>
+    <string name="scan_warn_dep_missing">图片里没有起飞时间，这里先用 %1$s 平常的时间。点一下核对。</string>
+    <string name="scan_warn_time_cutoff">图片里的时间被截掉了，点一下核对。</string>
+    <string name="scan_warn_time_missing">没找到起飞或到达时间，点一下补全。</string>
+    <string name="scan_warn_route_missing">机场信息不完整，点一下补全。</string>
+    <plurals name="scan_add_action">
+        <item quantity="other">添加 %d 个航班</item>
+    </plurals>
+    <string name="scan_add_none">请选择航班</string>
+    <string name="scan_no_flight_picture">图片里没有航班</string>
+    <string name="scan_no_flight_text">文字里没有航班</string>
+    <string name="scan_no_flight_bits">没有找到航班号。以下是读到的信息：</string>
+    <string name="scan_no_flight_empty_picture">没有在图片里找到航班信息。</string>
+    <string name="scan_no_flight_empty_text">没有在文字里找到航班信息。</string>
+    <string name="scan_no_flight_tip">订票确认、电子客票，或印有航班号的登机牌识别效果最好。</string>
+    <string name="scan_try_another">换一张图片</string>
+    <string name="scan_fill_rest">补全其余信息</string>
+    <string name="scan_unreadable_picture">无法读取这张图片</string>
+    <string name="scan_raw_text_label">识别出的文字</string>
+    <string name="scanner_title">扫描登机牌</string>
+    <string name="scanner_hint">将相机对准登机牌上的条形码或二维码。</string>
+    <string name="scanner_permission_body">需要相机权限才能扫描登机牌，你也可以直接从相册选择图片。</string>
+    <string name="scanner_allow_camera">允许使用相机</string>
+    <string name="scanner_choose_picture">从相册选择</string>
+    <string name="scanner_not_bcbp">这个条形码不是登机牌格式。</string>
 </resources>

@@ -179,6 +179,11 @@ object Airlines {
 
     fun name(iata: String): String = byIata[iata.uppercase()]?.name ?: iata.uppercase()
 
+    fun isKnown(code: String): Boolean {
+        val up = code.uppercase()
+        return up in byIata || up in byIcao
+    }
+
     /**
      * Best-effort IATA code from whatever an export puts in its airline column:
      * an IATA code, an ICAO code, or a carrier name. Null when it can't be resolved.

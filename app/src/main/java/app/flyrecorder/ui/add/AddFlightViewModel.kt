@@ -61,14 +61,29 @@ class AddFlightViewModel(
     private val clock: Clock,
     private val editingId: Long? = null,
     private val lookup: FlightLookup? = null,
+    initialDraft: FlightDraft? = null,
+    private val prefilled: Boolean = false,
+    private val commitOnly: Boolean = false,
 ) : ViewModel() {
     val lookupAvailable: Boolean get() = lookup?.configured == true
     private var lookupLegs: List<LookupLeg> = emptyList()
     private val _state = MutableStateFlow(
-        if (editingId == null) AddFlightUiState(draft = FlightDraft(date = today()))
-        else AddFlightUiState(step = AddStep.Manual, editing = true, loaded = false),
+        when {
+            editingId != null -> AddFlightUiState(step = AddStep.Manual, editing = true, loaded = false)
+            initialDraft != null -> AddFlightUiState(
+                step = AddStep.Manual,
+                draft = if (initialDraft.date == null) initialDraft.copy(date = LocalDate.now(clock)) else initialDraft,
+                editing = commitOnly,
+                loaded = true,
+            )
+            else -> AddFlightUiState(draft = FlightDraft(date = today()))
+        },
     )
     private var original: FlightEntity? = null
+
+    private val _committedDraft = Channel<FlightDraft>(Channel.BUFFERED)
+    /** Emits the validated draft when [commitOnly] is true (editing a scan candidate). */
+    val committedDraft = _committedDraft.receiveAsFlow()
 
     init {
         if (editingId != null) viewModelScope.launch {
@@ -178,7 +193,7 @@ class AddFlightViewModel(
     /** Returns false when there is no earlier step (the caller should close the screen). */
     fun back(): Boolean {
         val step = _state.value.step
-        if (step == AddStep.Search || (step == AddStep.Manual && _state.value.editing)) return false
+        if (step == AddStep.Search || ((_state.value.editing || prefilled) && step == AddStep.Manual)) return false
         goTo(if (step == AddStep.Details) AddStep.Manual else AddStep.Search)
         return true
     }
@@ -186,6 +201,14 @@ class AddFlightViewModel(
     fun save() {
         val current = _state.value
         if (current.saving) return
+        if (commitOnly) {
+            if (!current.draft.routeComplete()) {
+                _state.update { it.copy(step = AddStep.Manual, showErrors = true) }
+                return
+            }
+            _committedDraft.trySend(current.draft)
+            return
+        }
         val original = original
         if (current.editing && original == null) return
         val entity = (if (original != null) current.draft.applyTo(original, clock.instant()) else current.draft.toEntity(clock.instant()))
@@ -212,6 +235,19 @@ class AddFlightViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as FlyApplication).container
                 AddFlightViewModel(container.flights, container.clock, editingId = id)
+            }
+        }
+
+        fun prefillFactory(draft: FlightDraft, commitOnly: Boolean = false) = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as FlyApplication).container
+                AddFlightViewModel(
+                    repository = container.flights,
+                    clock = container.clock,
+                    initialDraft = draft,
+                    prefilled = true,
+                    commitOnly = commitOnly,
+                )
             }
         }
     }

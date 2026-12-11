@@ -87,7 +87,7 @@ class MapViewModel(
                     container.flights,
                     container.clock,
                     loadLand = { LandMask.read(app.assets.open("land.bin")) },
-                    loadCountries = { CountryShapes.read(app.assets.open("countries.bin")) },
+                    loadCountries = { MapAssets.countries(app) },
                     setStyle = container.settings::setMapStyle,
                 )
             }

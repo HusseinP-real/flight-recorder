@@ -45,6 +45,16 @@ class FlightLookup(private val key: String) {
 
     private val cache = HashMap<String, LookupResult>()
 
+    /** Returns legs already cached in this session for [code] shifted to [date], without making any network call. */
+    fun peekCached(code: String, date: LocalDate): List<LookupLeg> {
+        val cached = cache[code.uppercase()] as? LookupResult.Found ?: return emptyList()
+        return (pickForDate(cached, date) as? LookupResult.Found)?.legs.orEmpty()
+    }
+
+    internal fun putCachedForTest(code: String, result: LookupResult) {
+        cache[code.uppercase()] = result
+    }
+
     suspend fun find(code: String, date: LocalDate): LookupResult {
         val c = code.uppercase()
         cache[c]?.let { return pickForDate(it, date) }

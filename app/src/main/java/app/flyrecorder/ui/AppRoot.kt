@@ -28,6 +28,7 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.flyrecorder.IncomingImport
 import app.flyrecorder.R
+import app.flyrecorder.ui.add.FlightDraft
 import app.flyrecorder.ui.components.BottomDissolve
 import app.flyrecorder.ui.components.FloatingNavBar
 import app.flyrecorder.ui.components.NavItem
@@ -51,12 +54,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.toRoute
 import app.flyrecorder.ui.importer.ImportScreen
 import app.flyrecorder.ui.map.MapScreen
+import app.flyrecorder.ui.scan.BoardingPassScanScreen
+import app.flyrecorder.ui.scan.PictureImportScreen
 import app.flyrecorder.ui.settings.SettingsScreen
 import app.flyrecorder.ui.stats.StatsDetailScreen
 import app.flyrecorder.ui.stats.StatsKind
 import app.flyrecorder.ui.stats.StatsListScreen
 import app.flyrecorder.ui.stats.StatsScreen
 import app.flyrecorder.ui.stats.StatsYear
+import app.flyrecorder.ui.review.YearReviewScreen
 import kotlinx.serialization.Serializable
 import app.flyrecorder.ui.share.ShareFlightScreen
 
@@ -64,6 +70,13 @@ import app.flyrecorder.ui.share.ShareFlightScreen
 @Serializable data object StatsRoute
 @Serializable data object MapRoute
 @Serializable data object AddFlightRoute
+@Serializable data object BoardingPassScanRoute
+@Serializable data class PictureImportRoute(
+    val imageUri: String? = null,
+    val bcbpRaw: String? = null,
+    val sharedText: String? = null,
+)
+@Serializable data class AddFlightPrefillRoute(val draftId: Int)
 @Serializable data object SettingsRoute
 @Serializable data object ImportFlightyRoute
 @Serializable data class FlightDetailRoute(val id: Long)
@@ -72,11 +85,27 @@ import app.flyrecorder.ui.share.ShareFlightScreen
 /** [kind] is a [StatsKind] name; [year] null = all time. */
 @Serializable data class StatsListRoute(val kind: String, val year: Int?)
 @Serializable data class StatsDetailRoute(val kind: String, val key: String, val year: Int?)
+@Serializable data class YearReviewRoute(val year: Int)
+
+private object PrefillDraftStore {
+    private var nextId = 1
+    private val map = LinkedHashMap<Int, FlightDraft>()
+    fun put(draft: FlightDraft): Int {
+        val id = nextId++
+        if (map.size >= 8) map.remove(map.keys.first())
+        map[id] = draft
+        return id
+    }
+    fun get(id: Int): FlightDraft = map[id] ?: FlightDraft()
+}
 
 private val tabRoutes = listOf(FlightsRoute, StatsRoute, MapRoute)
 
 @Composable
-fun AppRoot() {
+fun AppRoot(
+    incomingImport: IncomingImport? = null,
+    onConsumeImport: () -> Unit = {},
+) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
@@ -85,6 +114,16 @@ fun AppRoot() {
         dest?.hasRoute<MapRoute>() == true -> 2
         dest?.hasRoute<FlightsRoute>() == true -> 0
         else -> -1
+    }
+
+    LaunchedEffect(incomingImport) {
+        val item = incomingImport ?: return@LaunchedEffect
+        val route = when (item) {
+            is IncomingImport.Image -> PictureImportRoute(imageUri = item.uri.toString())
+            is IncomingImport.Text -> PictureImportRoute(sharedText = item.text)
+        }
+        onConsumeImport()
+        nav.navigate(route) { launchSingleTop = true }
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -118,7 +157,11 @@ fun AppRoot() {
                     onOpenList = { kind, year -> nav.navigate(StatsListRoute(kind.name, year.year)) },
                     onOpenDetail = { kind, key, year -> nav.navigate(StatsDetailRoute(kind.name, key, year.year)) },
                     onOpenFlight = { id -> nav.navigate(FlightDetailRoute(id)) },
+                    onOpenReview = { year -> nav.navigate(YearReviewRoute(year)) },
                 )
+            }
+            composable<YearReviewRoute> { entry ->
+                YearReviewScreen(entry.toRoute<YearReviewRoute>().year, onClose = { nav.popBackStack() })
             }
             composable<StatsListRoute> { entry ->
                 val r = entry.toRoute<StatsListRoute>()
@@ -144,6 +187,54 @@ fun AppRoot() {
                     onSaved = { id ->
                         nav.navigate(FlightDetailRoute(id)) { popUpTo<AddFlightRoute> { inclusive = true } }
                     },
+                    onScanBoardingPass = { nav.navigate(BoardingPassScanRoute) },
+                    onPickedScreenshot = { uri -> nav.navigate(PictureImportRoute(imageUri = uri.toString())) },
+                )
+            }
+            composable<BoardingPassScanRoute> {
+                BoardingPassScanScreen(
+                    onClose = { nav.popBackStack() },
+                    onScannedBcbp = { raw ->
+                        nav.navigate(PictureImportRoute(bcbpRaw = raw)) {
+                            popUpTo<BoardingPassScanRoute> { inclusive = true }
+                        }
+                    },
+                    onPickedImage = { uri ->
+                        nav.navigate(PictureImportRoute(imageUri = uri.toString())) {
+                            popUpTo<BoardingPassScanRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable<PictureImportRoute> { entry ->
+                val r = entry.toRoute<PictureImportRoute>()
+                PictureImportScreen(
+                    imageUri = r.imageUri,
+                    bcbpRaw = r.bcbpRaw,
+                    sharedText = r.sharedText,
+                    onClose = { nav.popBackStack() },
+                    onOpenFlight = { id ->
+                        nav.navigate(FlightDetailRoute(id)) { popUpTo<PictureImportRoute> { inclusive = true } }
+                    },
+                    onDoneMultiple = { nav.popBackStack(FlightsRoute, inclusive = false) },
+                    onFillManual = { draft ->
+                        val id = PrefillDraftStore.put(draft)
+                        nav.navigate(AddFlightPrefillRoute(id)) { popUpTo<PictureImportRoute> { inclusive = true } }
+                    },
+                )
+            }
+            composable<AddFlightPrefillRoute> { entry ->
+                val id = entry.toRoute<AddFlightPrefillRoute>().draftId
+                val draft = PrefillDraftStore.get(id)
+                AddFlightScreen(
+                    onClose = { nav.popBackStack() },
+                    onSaved = { savedId ->
+                        nav.navigate(FlightDetailRoute(savedId)) { popUpTo<AddFlightPrefillRoute> { inclusive = true } }
+                    },
+                    viewModel = viewModel(
+                        key = "prefill-$id",
+                        factory = AddFlightViewModel.prefillFactory(draft),
+                    ),
                 )
             }
             composable<SettingsRoute> {
@@ -158,8 +249,9 @@ fun AppRoot() {
         }
 
         // Status-bar scrim: content scrolls edge-to-edge but never collides with the clock/icons.
+        // The year in review paints its own full-bleed colours, so it goes without.
         val surface = MaterialTheme.colorScheme.surface
-        Box(
+        if (dest?.hasRoute<YearReviewRoute>() != true) Box(
             Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SouthWest
@@ -68,6 +69,7 @@ fun StatsScreen(
     onOpenList: (StatsKind, StatsYear) -> Unit,
     onOpenDetail: (StatsKind, String, StatsYear) -> Unit,
     onOpenFlight: (Long) -> Unit,
+    onOpenReview: (Int) -> Unit = {},
     viewModel: StatsViewModel = viewModel(factory = StatsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,6 +79,7 @@ fun StatsScreen(
         onOpenList = { onOpenList(it, state.selected) },
         onOpenDetail = { kind, key -> onOpenDetail(kind, key, state.selected) },
         onOpenFlight = onOpenFlight,
+        onOpenReview = onOpenReview,
     )
 }
 
@@ -87,6 +90,7 @@ fun StatsContent(
     onOpenList: (StatsKind) -> Unit = {},
     onOpenDetail: (StatsKind, String) -> Unit = { _, _ -> },
     onOpenFlight: (Long) -> Unit = {},
+    onOpenReview: (Int) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     Column(
@@ -124,6 +128,10 @@ fun StatsContent(
                     .padding(20.dp),
             )
             return@Column
+        }
+
+        state.selected.year?.let { year ->
+            ReviewBanner(year, state, { onOpenReview(year) }, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
         }
 
         Hero(state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -443,5 +451,33 @@ private fun RecordCard(
         }
         Text(value, style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1)
         Text(sub, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Entry to the year in review, shown for a year chip. */
+@Composable
+private fun ReviewBanner(year: Int, state: StatsUiState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(Shapes.Card)
+            .background(c.primary)
+            .clickable(onClick = onOpen)
+            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.review_banner_label).uppercase(), style = MaterialTheme.typography.labelSmall, color = c.tertiaryContainer)
+            Text(stringResource(R.string.review_banner_title, year), style = MaterialTheme.typography.titleLarge, color = c.onPrimary)
+            Text(
+                pluralStringResource(R.plurals.review_n_flights, state.flights, state.flights) + " · " + formatDistance(state.km),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onPrimary.copy(alpha = 0.8f),
+            )
+        }
+        Box(Modifier.size(48.dp).clip(CircleShape).background(c.onPrimary), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.review_banner_label), tint = c.primary)
+        }
     }
 }

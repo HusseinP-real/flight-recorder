@@ -40,4 +40,16 @@ class FlightLookupTest {
         val e = FlightLookup.parseFlights("""{"error":{"code":"usage_limit_reached","message":"Your monthly usage limit has been reached."}}""", "QF1")
         assertTrue(e is LookupResult.Failed && e.reason == "usage_limit_reached")
     }
+
+    @Test fun peekCachedReadsMemoryOnlyAndShiftsDate() {
+        val lookup = FlightLookup("")
+        assertTrue(lookup.peekCached("QF1", LocalDate.of(2026, 12, 20)).isEmpty())
+        val found = FlightLookup.parseFlights(qf1, "QF1")
+        lookup.putCachedForTest("QF1", found)
+        val legs = lookup.peekCached("qf1", LocalDate.of(2026, 12, 20))
+        assertEquals(2, legs.size)
+        val syd = legs.single { it.from == "SYD" }
+        assertEquals(LocalDateTime.of(2026, 12, 20, 16, 30), syd.departure)
+        assertNull(syd.gate)
+    }
 }
