@@ -384,7 +384,11 @@ private fun ReadingContent(state: PictureImportUiState.Reading) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(Icons.Rounded.Memory, contentDescription = null, tint = c.onTertiaryContainer, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.scan_on_this_phone), style = MaterialTheme.typography.labelMedium, color = c.onTertiaryContainer)
+            Text(
+                stringResource(if (r.usesModel) R.string.scan_on_this_phone_nano else R.string.scan_on_this_phone),
+                style = MaterialTheme.typography.labelMedium,
+                color = c.onTertiaryContainer,
+            )
         }
     }
 }
@@ -824,6 +828,7 @@ private fun warningMessage(kind: UncertaintyKind?, flightNumber: String): String
     UncertaintyKind.TimeCutOffCheck -> stringResource(R.string.scan_warn_time_cutoff)
     UncertaintyKind.TimeMissingCheck -> stringResource(R.string.scan_warn_time_missing)
     UncertaintyKind.RouteMissingCheck -> stringResource(R.string.scan_warn_route_missing)
+    UncertaintyKind.ReadByModelCheck -> stringResource(R.string.scan_warn_read_by_model)
     null -> null
 }
 

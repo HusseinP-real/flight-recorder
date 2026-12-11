@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.flyrecorder.ui.theme.DarkMode
@@ -37,6 +38,8 @@ data class UserPrefs(
     val clock: ClockFormat = ClockFormat.H24,
     val language: AppLanguage = AppLanguage.System,
     val mapStyle: MapStyle = MapStyle.Dots,
+    /** Show the "Boarding pass" camera entry in Add flight. */
+    val boardingPassScanner: Boolean = true,
 )
 
 const val KM_PER_MILE = 1.609344
@@ -71,6 +74,7 @@ class SettingsRepository(context: Context) {
         val clock = stringPreferencesKey("clock_format")
         val language = stringPreferencesKey("language")
         val mapStyle = stringPreferencesKey("map_style")
+        val boardingPassScanner = booleanPreferencesKey("boarding_pass_scanner")
     }
 
     val prefs: Flow<UserPrefs> = store.data.map { p ->
@@ -82,6 +86,7 @@ class SettingsRepository(context: Context) {
             clock = enumOr(p[Keys.clock], d.clock),
             language = enumOr(p[Keys.language], d.language),
             mapStyle = enumOr(p[Keys.mapStyle], d.mapStyle),
+            boardingPassScanner = p[Keys.boardingPassScanner] ?: d.boardingPassScanner,
         )
     }
 
@@ -90,6 +95,7 @@ class SettingsRepository(context: Context) {
     suspend fun setDistance(v: DistanceUnit) = store.edit { it[Keys.distance] = v.name }
     suspend fun setClock(v: ClockFormat) = store.edit { it[Keys.clock] = v.name }
     suspend fun setMapStyle(v: MapStyle) = store.edit { it[Keys.mapStyle] = v.name }
+    suspend fun setBoardingPassScanner(v: Boolean) = store.edit { it[Keys.boardingPassScanner] = v }
 
     suspend fun setLanguage(v: AppLanguage) {
         // Mirrored to SharedPreferences: the activity needs it synchronously, before its first frame.

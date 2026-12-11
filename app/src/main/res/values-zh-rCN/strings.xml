@@ -360,6 +360,7 @@
     </plurals>
     <string name="scan_step_matching">匹配机场和时间</string>
     <string name="scan_on_this_phone">在本机运行</string>
+    <string name="scan_on_this_phone_nano">在本机运行 · Gemini Nano</string>
     <string name="scan_title_screenshot">从截图添加</string>
     <string name="scan_title_boarding_pass">从登机牌添加</string>
     <string name="scan_title_selected_text">从所选文字添加</string>
@@ -382,6 +383,7 @@
     <string name="scan_warn_time_cutoff">图片里的时间被截掉了，点一下核对。</string>
     <string name="scan_warn_time_missing">没找到起飞或到达时间，点一下补全。</string>
     <string name="scan_warn_route_missing">机场信息不完整，点一下补全。</string>
+    <string name="scan_warn_read_by_model">标黄的内容由 Gemini Nano 补全，请核对。</string>
     <plurals name="scan_add_action">
         <item quantity="other">添加 %d 个航班</item>
     </plurals>
@@ -402,4 +404,27 @@
     <string name="scanner_allow_camera">允许使用相机</string>
     <string name="scanner_choose_picture">从相册选择</string>
     <string name="scanner_not_bcbp">这个条形码不是登机牌格式。</string>
+    <!-- 设置 → 从图片录入 -->
+    <string name="settings_import_pictures">从图片录入</string>
+    <string name="spot_screenshots">在新截图中发现航班</string>
+    <string name="spot_screenshots_sub">截到航班时提醒你添加。需要访问照片。</string>
+    <string name="spot_screenshots_later">将在后续版本推出。</string>
+    <string name="on_device_models">本机模型</string>
+    <string name="selected_text_setting">选中文字</string>
+    <string name="boarding_pass_scanner_setting">登机牌扫码</string>
+    <string name="setting_on">开</string>
+    <string name="setting_off">关</string>
+    <string name="ok">好</string>
+    <string name="import_pictures_privacy">图片和文字都在本机读取，不会上传。</string>
+    <string name="model_checking">正在检查…</string>
+    <string name="model_unsupported">本机不支持</string>
+    <string name="model_downloadable">下载</string>
+    <string name="model_downloading">正在下载…</string>
+    <string name="model_downloading_mb">正在下载… %1$d MB</string>
+    <string name="model_download">下载</string>
+    <string name="model_version">模型：%1$s</string>
+    <string name="model_ready_body">Gemini Nano 帮助读取截图和选中的文字。它在本机运行，不会发送任何内容。它找到的每个航班都会和原文核对，保存前也会交给你确认。</string>
+    <string name="model_downloadable_body">这台手机可以用 Gemini Nano 更好地读取截图和选中的文字。模型由系统的 AICore 服务下载一次，并与其他应用共用。下载好之前，仍用文字识别和规则读取图片。</string>
+    <string name="model_downloading_body">Gemini Nano 正在下载。下载好之前，仍用文字识别和规则读取图片。</string>
+    <string name="model_unsupported_body">这台手机没有 Gemini Nano。图片和文字仍在本机读取，使用文字识别和规则。</string>
 </resources>

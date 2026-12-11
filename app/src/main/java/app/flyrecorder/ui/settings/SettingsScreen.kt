@@ -87,6 +87,14 @@ import app.flyrecorder.ui.theme.Shapes
 import app.flyrecorder.ui.theme.ThemeSeed
 import app.flyrecorder.ui.theme.seedScheme
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.Switch
+import app.flyrecorder.data.scan.OnDeviceModelStatus
 
 @Composable
 fun SettingsScreen(
@@ -124,6 +132,16 @@ fun SettingsScreen(
         viewModel.messageShown()
     }
     val pending by viewModel.pending.collectAsState()
+    val modelStatus by viewModel.modelStatus.collectAsState()
+    val selectedText by viewModel.selectedText.collectAsState()
+    var showModelInfo by rememberSaveable { mutableStateOf(false) }
+    if (showModelInfo) {
+        ModelInfoDialog(
+            status = modelStatus,
+            onDownload = { showModelInfo = false; viewModel.downloadModel() },
+            onDismiss = { showModelInfo = false },
+        )
+    }
     var confirmSamples by rememberSaveable { mutableStateOf(false) }
     var pickLanguage by rememberSaveable { mutableStateOf(false) }
     if (pickLanguage) {
@@ -243,6 +261,16 @@ fun SettingsScreen(
                 shape = Shapes.segmented(1, 2),
             )
 
+            Header(R.string.settings_import_pictures)
+            ImportFromPictures(
+                modelStatus = modelStatus,
+                selectedText = selectedText,
+                boardingPassScanner = prefs.boardingPassScanner,
+                onModelClick = { showModelInfo = true },
+                onSelectedText = viewModel::setSelectedText,
+                onBoardingPassScanner = viewModel::setBoardingPassScanner,
+            )
+
             Header(R.string.data_section)
             ListRow(
                 icon = Icons.Rounded.FileDownload,
@@ -305,6 +333,110 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+/** Settings → Import from pictures (Figma 75:1235). Online AI joins this group in a later step. */
+@Composable
+private fun ImportFromPictures(
+    modelStatus: OnDeviceModelStatus,
+    selectedText: Boolean,
+    boardingPassScanner: Boolean,
+    onModelClick: () -> Unit,
+    onSelectedText: (Boolean) -> Unit,
+    onBoardingPassScanner: (Boolean) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val on = stringResource(R.string.setting_on)
+    val off = stringResource(R.string.setting_off)
+    // Spotting flights in new screenshots is built in a later step: shown, off and not yet switchable.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 2.dp)
+            .clip(Shapes.segmented(0, 4))
+            .background(c.surfaceContainer)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Icons.Rounded.Screenshot, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.spot_screenshots), style = MaterialTheme.typography.bodyLarge, color = c.onSurface)
+            Text(
+                stringResource(R.string.spot_screenshots_sub) + stringResource(R.string.spot_screenshots_later),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+            )
+        }
+        Switch(checked = false, onCheckedChange = null, enabled = false)
+    }
+    ListRow(
+        icon = Icons.Rounded.Memory,
+        label = stringResource(R.string.on_device_models),
+        value = modelStatusLabel(modelStatus),
+        shape = Shapes.segmented(1, 4),
+        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(1, 4)).clickable(onClick = onModelClick),
+    )
+    ListRow(
+        icon = Icons.Rounded.TextFields,
+        label = stringResource(R.string.selected_text_setting),
+        value = if (selectedText) on else off,
+        shape = Shapes.segmented(2, 4),
+        modifier = Modifier.padding(bottom = 2.dp).clip(Shapes.segmented(2, 4))
+            .toggleable(value = selectedText, role = Role.Switch, onValueChange = onSelectedText),
+    )
+    ListRow(
+        icon = Icons.Rounded.QrCodeScanner,
+        label = stringResource(R.string.boarding_pass_scanner_setting),
+        value = if (boardingPassScanner) on else off,
+        shape = Shapes.segmented(3, 4),
+        modifier = Modifier.clip(Shapes.segmented(3, 4))
+            .toggleable(value = boardingPassScanner, role = Role.Switch, onValueChange = onBoardingPassScanner),
+    )
+    Row(
+        Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp).offset(y = 1.dp))
+        Text(stringResource(R.string.import_pictures_privacy), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun modelStatusLabel(s: OnDeviceModelStatus): String = when (s) {
+    OnDeviceModelStatus.Checking -> stringResource(R.string.model_checking)
+    OnDeviceModelStatus.Unsupported -> stringResource(R.string.model_unsupported)
+    OnDeviceModelStatus.Downloadable -> stringResource(R.string.model_downloadable)
+    is OnDeviceModelStatus.Downloading ->
+        if (s.bytes > 0) stringResource(R.string.model_downloading_mb, s.bytes / 1_000_000) else stringResource(R.string.model_downloading)
+    is OnDeviceModelStatus.Ready -> "Gemini Nano"
+}
+
+@Composable
+private fun ModelInfoDialog(status: OnDeviceModelStatus, onDownload: () -> Unit, onDismiss: () -> Unit) {
+    val body = when (status) {
+        is OnDeviceModelStatus.Ready -> stringResource(R.string.model_ready_body) +
+            (status.modelName.takeIf { it.isNotBlank() }?.let { "\n\n" + stringResource(R.string.model_version, it) } ?: "")
+        OnDeviceModelStatus.Downloadable -> stringResource(R.string.model_downloadable_body)
+        is OnDeviceModelStatus.Downloading -> stringResource(R.string.model_downloading_body)
+        OnDeviceModelStatus.Checking, OnDeviceModelStatus.Unsupported -> stringResource(R.string.model_unsupported_body)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Memory, contentDescription = null) },
+        title = { Text(stringResource(R.string.on_device_models)) },
+        text = { Text(body) },
+        confirmButton = {
+            if (status == OnDeviceModelStatus.Downloadable) {
+                TextButton(onClick = onDownload) { Text(stringResource(R.string.model_download)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
+            }
+        },
+        dismissButton = if (status == OnDeviceModelStatus.Downloadable) {
+            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        } else null,
+    )
 }
 
 /** Each language is named in itself, so it's findable whatever the app is showing. */

@@ -24,6 +24,8 @@ data class ReadingUiState(
     val hasCjk: Boolean = false,
     val flightCount: Int = 0,
     val boxes: List<OcrBox> = emptyList(),
+    /** Gemini Nano is reading too: the chip under the steps names it. */
+    val usesModel: Boolean = false,
 )
 
 sealed interface SubmitAction {

@@ -27,6 +27,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -46,6 +48,8 @@ sealed interface ScanProgress {
         val readUnitCount: Int,
         val hasCjk: Boolean,
         val boxes: List<OcrBox>,
+        /** Gemini Nano is reading the text too. */
+        val usesModel: Boolean = false,
     ) : ScanProgress
 
     data class MatchingAirports(
@@ -53,6 +57,7 @@ sealed interface ScanProgress {
         val hasCjk: Boolean,
         val flightCount: Int,
         val boxes: List<OcrBox>,
+        val usesModel: Boolean = false,
     ) : ScanProgress
 
     data class Finished(
@@ -61,6 +66,7 @@ sealed interface ScanProgress {
         val result: ScanParseResult,
         val imageWidth: Int = 0,
         val imageHeight: Int = 0,
+        val usedModel: Boolean = false,
     ) : ScanProgress
 
     data object Unreadable : ScanProgress
@@ -74,6 +80,7 @@ class FlightScanner(
     private val app: Application,
     private val lookup: FlightLookup,
     private val clock: Clock,
+    private val onDevice: OnDeviceModel,
 ) {
     private val barcodeScanner by lazy {
         BarcodeScanning.getClient(
@@ -136,32 +143,45 @@ class FlightScanner(
             airports = { Airports[it] },
         )
 
+        val usesModel = rawText.isNotBlank() && modelReady()
         emit(
             ScanProgress.FindingFlights(
                 readUnitCount = preCheck.readUnitCount,
                 hasCjk = preCheck.hasCjk,
                 boxes = boxes,
+                usesModel = usesModel,
             ),
         )
 
-        // 3. ML Kit Entity Extraction (best-effort, non-blocking if offline or model not downloaded).
-        val entities = extractEntities(rawText, includeChinese = preCheck.hasCjk)
+        // 3. Gemini Nano (if ready) alongside ML Kit Entity Extraction; both are best-effort.
+        val (entities, nano) = coroutineScope {
+            val nano = async { if (usesModel) askModel(rawText, today) else null }
+            extractEntities(rawText, includeChinese = preCheck.hasCjk) to nano.await()
+        }
         emit(
             ScanProgress.MatchingAirports(
                 readUnitCount = preCheck.readUnitCount,
                 hasCjk = preCheck.hasCjk,
-                flightCount = maxOf(preCheck.flightNumberCount, entities.count { it is ExtractedEntity.Flight }),
+                flightCount = maxOf(
+                    preCheck.flightNumberCount,
+                    entities.count { it is ExtractedEntity.Flight },
+                    nano?.size ?: 0,
+                ),
                 boxes = boxes,
+                usesModel = usesModel,
             ),
         )
 
-        val parsed = ScreenshotParser.parse(
-            lines = mergedLines,
-            entities = entities,
-            referenceDate = today,
-            airports = { Airports[it] },
-            existingFlights = existingFlights,
-            cachedLookup = lookup::peekCached,
+        val parsed = mergeModel(
+            ScreenshotParser.parse(
+                lines = mergedLines,
+                entities = entities,
+                referenceDate = today,
+                airports = { Airports[it] },
+                existingFlights = existingFlights,
+                cachedLookup = lookup::peekCached,
+            ),
+            nano, today, existingFlights,
         )
         emit(
             ScanProgress.Finished(
@@ -170,9 +190,45 @@ class FlightScanner(
                 result = parsed,
                 imageWidth = image.width,
                 imageHeight = image.height,
+                usedModel = !nano.isNullOrEmpty(),
             ),
         )
     }.flowOn(Dispatchers.Default)
+
+    /** Checks AICore once and loads Gemini Nano early, so the first picture doesn't wait for it. */
+    fun prepareModel() {
+        modelScope.launch {
+            onDevice.refresh()
+            onDevice.warmUp()
+        }
+    }
+
+    /** Gemini Nano is ready on this phone (asks AICore if nobody has yet). */
+    suspend fun modelReady(): Boolean = when (onDevice.status.value) {
+        is OnDeviceModelStatus.Ready -> true
+        OnDeviceModelStatus.Checking -> onDevice.refresh() is OnDeviceModelStatus.Ready
+        else -> false
+    }
+
+    /** Nano's flights for [text], already checked against the text, or null if it didn't answer usefully. */
+    private suspend fun askModel(text: String, today: LocalDate): List<NanoFlight>? {
+        val answer = onDevice.structure(text, today) ?: return null
+        return NanoResultValidator.parse(answer, text, today) { Airports[it] }
+    }
+
+    private fun mergeModel(
+        rules: ScanParseResult,
+        nano: List<NanoFlight>?,
+        today: LocalDate,
+        existingFlights: List<FlightEntity>,
+    ): ScanParseResult = if (nano.isNullOrEmpty()) rules else NanoMerge.merge(
+        rules = rules,
+        nano = nano,
+        referenceDate = today,
+        airports = { Airports[it] },
+        existingFlights = existingFlights,
+        cachedLookup = lookup::peekCached,
+    )
 
     fun scanBcbp(raw: String, existingFlights: List<FlightEntity>): ScanParseResult? {
         val today = LocalDate.now(clock)
@@ -206,16 +262,23 @@ class FlightScanner(
         val today = LocalDate.now(clock)
         val lines = text.lines().map { OcrLine(it.trim()) }.filter { it.text.isNotEmpty() }
         val hasCjk = text.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
-        val entities = extractEntities(text, includeChinese = hasCjk)
-        val parsed = ScreenshotParser.parse(
-            lines = lines,
-            entities = entities,
-            referenceDate = today,
-            airports = { Airports[it] },
-            existingFlights = existingFlights,
-            cachedLookup = lookup::peekCached,
+        val usesModel = modelReady()
+        val (entities, nano) = coroutineScope {
+            val nano = async { if (usesModel) askModel(text, today) else null }
+            extractEntities(text, includeChinese = hasCjk) to nano.await()
+        }
+        val parsed = mergeModel(
+            ScreenshotParser.parse(
+                lines = lines,
+                entities = entities,
+                referenceDate = today,
+                airports = { Airports[it] },
+                existingFlights = existingFlights,
+                cachedLookup = lookup::peekCached,
+            ),
+            nano, today, existingFlights,
         )
-        return ScanProgress.Finished(ImportSourceKind.SelectedText, text, parsed)
+        return ScanProgress.Finished(ImportSourceKind.SelectedText, text, parsed, usedModel = !nano.isNullOrEmpty())
     }
 
     private suspend fun loadInputImage(uri: Uri): InputImage? = withContext(Dispatchers.IO) {

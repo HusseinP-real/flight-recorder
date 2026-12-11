@@ -1,6 +1,8 @@
 package app.flyrecorder.ui.settings
 
+import android.content.ComponentName
 import android.content.ContentResolver
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -17,6 +19,8 @@ import app.flyrecorder.data.FlightRepository
 import app.flyrecorder.data.SampleFlights
 import app.flyrecorder.data.SettingsRepository
 import app.flyrecorder.data.backup.Backup
+import app.flyrecorder.data.scan.OnDeviceModel
+import app.flyrecorder.data.scan.OnDeviceModelStatus
 import app.flyrecorder.data.importer.FlightyImport
 import app.flyrecorder.ui.theme.DarkMode
 import app.flyrecorder.ui.theme.ThemeSeed
@@ -51,7 +55,38 @@ class SettingsViewModel(
     private val flights: FlightRepository,
     private val resolver: ContentResolver,
     private val clock: Clock,
+    private val onDeviceModel: OnDeviceModel,
+    private val packages: PackageManager,
+    private val packageName: String,
 ) : ViewModel() {
+    /** Gemini Nano on this phone, for the "On-device models" row. */
+    val modelStatus: StateFlow<OnDeviceModelStatus> = onDeviceModel.status
+
+    private val textAlias get() = ComponentName(packageName, "$packageName.ProcessTextAlias")
+
+    /** "Add flight" in the text selection menu; the alias's enabled state is the stored value. */
+    private val _selectedText = MutableStateFlow(
+        packages.getComponentEnabledSetting(textAlias) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+    )
+    val selectedText: StateFlow<Boolean> = _selectedText.asStateFlow()
+
+    init {
+        viewModelScope.launch { onDeviceModel.refresh() }
+    }
+
+    fun downloadModel() = onDeviceModel.download()
+
+    fun setSelectedText(on: Boolean) {
+        packages.setComponentEnabledSetting(
+            textAlias,
+            if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        _selectedText.value = on
+    }
+
+    fun setBoardingPassScanner(on: Boolean) = viewModelScope.launch { settings.setBoardingPassScanner(on) }
+
     fun setSeed(v: ThemeSeed) = viewModelScope.launch { settings.setSeed(v) }
     fun setDarkMode(v: DarkMode) = viewModelScope.launch { settings.setDarkMode(v) }
     fun setDistance(v: DistanceUnit) = viewModelScope.launch { settings.setDistance(v) }
@@ -136,7 +171,10 @@ class SettingsViewModel(
             initializer {
                 val app = this[APPLICATION_KEY] as FlyApplication
                 val c = app.container
-                SettingsViewModel(c.settings, c.flights, app.contentResolver, c.clock)
+                SettingsViewModel(
+                    c.settings, c.flights, app.contentResolver, c.clock,
+                    c.onDeviceModel, app.packageManager, app.packageName,
+                )
             }
         }
     }

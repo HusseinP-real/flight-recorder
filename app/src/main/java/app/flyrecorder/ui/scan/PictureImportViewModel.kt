@@ -82,6 +82,10 @@ class PictureImportViewModel(
     val events = _events.receiveAsFlow()
 
     private var scanJob: Job? = null
+
+    init {
+        scanner.prepareModel()
+    }
     private var cachedExisting: List<FlightEntity> = emptyList()
     private var previewBitmap: Bitmap? = null
     private var previewWidth: Int = 0
@@ -128,6 +132,7 @@ class PictureImportViewModel(
                                 readUnitCount = progress.readUnitCount,
                                 hasCjk = progress.hasCjk,
                                 boxes = progress.boxes,
+                                usesModel = progress.usesModel,
                             ),
                             preview = previewBitmap,
                             imageWidth = previewWidth,
@@ -146,6 +151,7 @@ class PictureImportViewModel(
                                 hasCjk = progress.hasCjk,
                                 flightCount = progress.flightCount,
                                 boxes = progress.boxes,
+                                usesModel = progress.usesModel,
                             ),
                             preview = previewBitmap,
                             imageWidth = previewWidth,
@@ -196,6 +202,11 @@ class PictureImportViewModel(
             rawTextPreview = text,
         )
         scanJob = viewModelScope.launch {
+            if (scanner.modelReady()) {
+                (_state.value as? PictureImportUiState.Reading)?.let { r ->
+                    _state.value = r.copy(reading = r.reading.copy(usesModel = true))
+                }
+            }
             val existing = repository.flights.first()
             cachedExisting = existing
             val finished = scanner.scanText(text, existing)

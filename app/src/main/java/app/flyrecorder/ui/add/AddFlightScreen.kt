@@ -273,13 +273,14 @@ private fun ColumnScope.SearchStep(
                 modifier = Modifier.padding(start = 20.dp),
             )
         }
-        if (onScanBoardingPass != null && onPickedScreenshot != null) {
+        if (onPickedScreenshot != null) {
             Spacer(Modifier.height(4.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ImportEntryTile(
+                // Settings → Import from pictures → Boarding pass scanner can hide the camera entry.
+                if (onScanBoardingPass != null && LocalPrefs.current.boardingPassScanner) ImportEntryTile(
                     icon = Icons.Rounded.QrCodeScanner,
                     title = stringResource(R.string.import_tile_boarding_pass),
                     subtitle = stringResource(R.string.import_tile_boarding_pass_sub),

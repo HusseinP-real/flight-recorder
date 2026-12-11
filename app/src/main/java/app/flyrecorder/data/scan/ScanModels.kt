@@ -27,6 +27,8 @@ enum class UncertaintyKind {
     TimeCutOffCheck,
     TimeMissingCheck,
     RouteMissingCheck,
+    /** Filled in by the on-device model (Gemini Nano); worth a look. */
+    ReadByModelCheck,
 }
 
 data class ImportCandidate(
